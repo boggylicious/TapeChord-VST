@@ -30,7 +30,7 @@ jobs:
             --target TapeChord_VST3 TapeChord_AU TapeChord_Standalone \
             -j $(sysctl -n hw.ncpu)
 
-      - name: Verify Universal Binaries & Ad-Hoc Sign
+      - name: Verify Universal Binaries, Ad-Hoc Sign & Run Apple auval
         run: |
           ART="build/TapeChord_artefacts/Release"
           mkdir -p dist/TapeChord-macOS-Universal
@@ -40,10 +40,18 @@ jobs:
           cp INSTALL_PREBUILT_MAC.command dist/TapeChord-macOS-Universal/
           chmod +x dist/TapeChord-macOS-Universal/INSTALL_PREBUILT_MAC.command
 
-          # Ad-hoc sign so Apple Silicon loads cleanly without Gatekeeper issues
+          # Ad-hoc sign bundles
           codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.vst3
           codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.component
           codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.app
+
+          # Install AU temporarily on runner and run official Apple auval validation!
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          rm -rf "$HOME/Library/Audio/Plug-Ins/Components/TapeChord.component"
+          cp -R dist/TapeChord-macOS-Universal/TapeChord.component "$HOME/Library/Audio/Plug-Ins/Components/"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
+          auval -v aumu TpCh AgAu
 
           echo "=== Architectures ==="
           lipo -info dist/TapeChord-macOS-Universal/TapeChord.vst3/Contents/MacOS/TapeChord
@@ -66,5 +74,5 @@ jobs:
         run: |
           TAG="v1.0.${{ github.run_number }}"
           gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
-            --title "TapeChord $TAG (macOS VST3 + AU + Standalone)" \
-            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64) for Ableton Live & Studio One. Unzip and run INSTALL_PREBUILT_MAC.command."
+            --title "TapeChord $TAG (macOS VST3 + AU + Standalone, auval verified)" \
+            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), verified with Apple auval. Unzip and run INSTALL_PREBUILT_MAC.command."

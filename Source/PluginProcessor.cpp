@@ -78,7 +78,7 @@ TapeChordAudioProcessor::TapeChordAudioProcessor()
       apvts(*this, nullptr, "TAPECHORD_PARAMS", createParameterLayout())
 {
     activeMidiOutNotes_.reserve(64);
-    applyBeatKit(0);
+    generateAll(false);
 }
 
 void TapeChordAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
@@ -96,11 +96,15 @@ void TapeChordAudioProcessor::releaseResources() {
 }
 
 bool TapeChordAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    if (!layouts.getMainInputChannelSet().isDisabled())
+        return false;
+    return true;
 }
 
 void TapeChordAudioProcessor::setCurrentProgram(int index) {
-    if (index >= 0 && index < tapechord::kNumKits) applyBeatKit(index);
+    if (index >= 0 && index < tapechord::kNumKits) applyBeatKit(index, false);
 }
 
 const juce::String TapeChordAudioProcessor::getProgramName(int index) {
@@ -185,14 +189,21 @@ std::shared_ptr<const tapechord::FullPattern> TapeChordAudioProcessor::getPatter
     return activePattern_;
 }
 
-void TapeChordAudioProcessor::applyBeatKit(int kitIndex) {
+void TapeChordAudioProcessor::applyBeatKit(int kitIndex, bool notifyHost) {
     int idx = std::clamp(kitIndex, 0, tapechord::kNumKits - 1);
     currentKitIndex_.store(idx);
     const auto& k = tapechord::kBeatKits[idx];
 
     auto setParam = [&](const char* id, float val) {
         if (auto* p = apvts.getParameter(id)) {
-            p->setValueNotifyingHost(p->convertTo0to1(val));
+            float norm = p->convertTo0to1(val);
+            if (notifyHost) {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost(norm);
+                p->endChangeGesture();
+            } else {
+                p->setValue(norm);
+            }
         }
     };
 

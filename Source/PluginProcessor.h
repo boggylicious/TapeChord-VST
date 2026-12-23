@@ -37,7 +37,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     // UI Actions (called from Message Thread)
-    void applyBeatKit(int kitIndex);
+    void applyBeatKit(int kitIndex, bool notifyHost = true);
     void generateAll(bool respectLocks = true);
     void regenerateChords(bool respectLocks = true);
     void regenerateGuitar();

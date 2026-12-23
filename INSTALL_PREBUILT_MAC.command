@@ -4,30 +4,33 @@ set -e
 cd "$(dirname "$0")"
 
 echo "============================================================"
-echo "   TAPECHORD — Instalare rapida pe macOS (Pre-Compiled)"
-echo "   VST3 + AudioUnit (AU) + Standalone (Ableton & Studio One)"
+echo "   TAPECHORD — Installer macOS (Ableton Live & Studio One)"
 echo "============================================================"
 echo ""
 
-VST3_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
-AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"
+# 1. Curata atributul de carantina Apple de pe fisierele descarcate
+xattr -cr . 2>/dev/null || true
+
+# 2. Instaleaza in folderul USER (fara parola)
+USER_VST3="$HOME/Library/Audio/Plug-Ins/VST3"
+USER_AU="$HOME/Library/Audio/Plug-Ins/Components"
 APP_DIR="$HOME/Applications"
-mkdir -p "$VST3_DIR" "$AU_DIR" "$APP_DIR"
+mkdir -p "$USER_VST3" "$USER_AU" "$APP_DIR"
 
 if [ -d "TapeChord.vst3" ]; then
-    rm -rf "$VST3_DIR/TapeChord.vst3"
-    cp -R "TapeChord.vst3" "$VST3_DIR/"
-    xattr -cr "$VST3_DIR/TapeChord.vst3" 2>/dev/null || true
-    codesign --force --deep --sign - "$VST3_DIR/TapeChord.vst3" 2>/dev/null || true
-    echo "✅ Instalat VST3: $VST3_DIR/TapeChord.vst3"
+    rm -rf "$USER_VST3/TapeChord.vst3"
+    cp -R "TapeChord.vst3" "$USER_VST3/"
+    xattr -cr "$USER_VST3/TapeChord.vst3" 2>/dev/null || true
+    codesign --force --deep --sign - "$USER_VST3/TapeChord.vst3" 2>/dev/null || true
+    echo "✅ User VST3: $USER_VST3/TapeChord.vst3"
 fi
 
 if [ -d "TapeChord.component" ]; then
-    rm -rf "$AU_DIR/TapeChord.component"
-    cp -R "TapeChord.component" "$AU_DIR/"
-    xattr -cr "$AU_DIR/TapeChord.component" 2>/dev/null || true
-    codesign --force --deep --sign - "$AU_DIR/TapeChord.component" 2>/dev/null || true
-    echo "✅ Instalat AU:   $AU_DIR/TapeChord.component"
+    rm -rf "$USER_AU/TapeChord.component"
+    cp -R "TapeChord.component" "$USER_AU/"
+    xattr -cr "$USER_AU/TapeChord.component" 2>/dev/null || true
+    codesign --force --deep --sign - "$USER_AU/TapeChord.component" 2>/dev/null || true
+    echo "✅ User AU:   $USER_AU/TapeChord.component"
 fi
 
 if [ -d "TapeChord.app" ]; then
@@ -35,22 +38,47 @@ if [ -d "TapeChord.app" ]; then
     cp -R "TapeChord.app" "$APP_DIR/"
     xattr -cr "$APP_DIR/TapeChord.app" 2>/dev/null || true
     codesign --force --deep --sign - "$APP_DIR/TapeChord.app" 2>/dev/null || true
-    echo "✅ Instalat App:  $APP_DIR/TapeChord.app"
+    echo "✅ App:       $APP_DIR/TapeChord.app"
 fi
 
-# Refresh macOS AudioUnit cache
+# 3. Instaleaza SI in folderul SYSTEM (/Library/Audio/Plug-Ins/) pe care Ableton il scaneaza MEREU!
+echo ""
+echo "🔐 Pentru ca Ableton Live scaneaza garantat folderul de sistem (/Library/Audio/Plug-Ins/),"
+echo "   introdu parola de Mac (nu apar stelute cand tastezi) sau apasa Ctrl+C sa sari peste:"
+if sudo -v; then
+    sudo mkdir -p "/Library/Audio/Plug-Ins/VST3" "/Library/Audio/Plug-Ins/Components"
+    if [ -d "TapeChord.vst3" ]; then
+        sudo rm -rf "/Library/Audio/Plug-Ins/VST3/TapeChord.vst3"
+        sudo cp -R "TapeChord.vst3" "/Library/Audio/Plug-Ins/VST3/"
+        sudo xattr -cr "/Library/Audio/Plug-Ins/VST3/TapeChord.vst3" 2>/dev/null || true
+        sudo codesign --force --deep --sign - "/Library/Audio/Plug-Ins/VST3/TapeChord.vst3" 2>/dev/null || true
+        echo "✅ System VST3: /Library/Audio/Plug-Ins/VST3/TapeChord.vst3"
+    fi
+    if [ -d "TapeChord.component" ]; then
+        sudo rm -rf "/Library/Audio/Plug-Ins/Components/TapeChord.component"
+        sudo cp -R "TapeChord.component" "/Library/Audio/Plug-Ins/Components/"
+        sudo xattr -cr "/Library/Audio/Plug-Ins/Components/TapeChord.component" 2>/dev/null || true
+        sudo codesign --force --deep --sign - "/Library/Audio/Plug-Ins/Components/TapeChord.component" 2>/dev/null || true
+        echo "✅ System AU:   /Library/Audio/Plug-Ins/Components/TapeChord.component"
+    fi
+fi
+
+# 4. Refresh cache AudioUnit macOS si verificare oficiala auval
 killall -9 AudioComponentRegistrar 2>/dev/null || true
+sleep 1
+echo ""
+echo "🔎 Verific inregistrarea AudioUnit pe macOS (auval):"
+auval -a 2>/dev/null | grep -i "TapeChord" || echo "   (Nota: AU cache se actualizeaza dupa redeschiderea Ableton)"
 
 echo ""
 echo "============================================================"
-echo "   🎉 GATA! TapeChord a fost instalat pe Mac-ul tau!"
+echo "   🎉 INSTALARE COMPLETA!"
 echo "============================================================"
 echo ""
-echo "👉 In Ableton Live:"
-echo "   Settings -> Plug-Ins -> Rescan (daca era deja deschis)"
-echo "   Il gasesti la: Plug-Ins -> VST3 (sau AU) -> Antigravity Audio -> TapeChord"
+echo "👉 IMPORTANT IN ABLETON LIVE:"
+echo "   1. Deschide Ableton Live -> Settings -> Plug-Ins"
+echo "   2. Asigura-te ca 'Use VST3 Plug-In System Folders' = ON si 'Use Audio Units' = ON"
+echo "   3. Tine apasata tasta OPTION (⌥) si da click pe [Rescan] (Force Deep Rescan!)"
+echo "   4. Cauta 'TapeChord' in Browser -> Plug-Ins -> VST3 (sau AU) -> Antigravity Audio"
 echo ""
-echo "👉 In Studio One:"
-echo "   Il gasesti la: Instruments -> Antigravity Audio -> TapeChord"
-echo ""
-read -p "Apasa Enter ca sa inchizi aceasta fereastra..."
+read -p "Apasa Enter ca sa inchizi..."
