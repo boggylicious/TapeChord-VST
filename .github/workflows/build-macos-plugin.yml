@@ -1,0 +1,70 @@
+name: Build TapeChord macOS Plugin (VST3 + AU + Standalone)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: macOS Universal Binary (arm64 + x86_64)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (JUCE 8.0.9 Universal Binary)
+        run: |
+          cmake -B build -S . \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
+
+      - name: Build VST3, AU, and Standalone
+        run: |
+          cmake --build build --config Release \
+            --target TapeChord_VST3 TapeChord_AU TapeChord_Standalone \
+            -j $(sysctl -n hw.ncpu)
+
+      - name: Verify Universal Binaries & Ad-Hoc Sign
+        run: |
+          ART="build/TapeChord_artefacts/Release"
+          mkdir -p dist/TapeChord-macOS-Universal
+          cp -R "$ART/VST3/TapeChord.vst3" dist/TapeChord-macOS-Universal/
+          cp -R "$ART/AU/TapeChord.component" dist/TapeChord-macOS-Universal/
+          cp -R "$ART/Standalone/TapeChord.app" dist/TapeChord-macOS-Universal/
+          cp INSTALL_PREBUILT_MAC.command dist/TapeChord-macOS-Universal/
+          chmod +x dist/TapeChord-macOS-Universal/INSTALL_PREBUILT_MAC.command
+
+          # Ad-hoc sign so Apple Silicon loads cleanly without Gatekeeper issues
+          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.vst3
+          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.component
+          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.app
+
+          echo "=== Architectures ==="
+          lipo -info dist/TapeChord-macOS-Universal/TapeChord.vst3/Contents/MacOS/TapeChord
+          lipo -info dist/TapeChord-macOS-Universal/TapeChord.component/Contents/MacOS/TapeChord
+          lipo -info dist/TapeChord-macOS-Universal/TapeChord.app/Contents/MacOS/TapeChord
+
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent TapeChord-macOS-Universal TapeChord-macOS-Universal.zip)
+          ls -lh dist/TapeChord-macOS-Universal.zip
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TapeChord-macOS-Universal
+          path: dist/TapeChord-macOS-Universal.zip
+          retention-days: 90
+
+      - name: Publish GitHub Release (latest macOS build)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
+            --title "TapeChord $TAG (macOS VST3 + AU + Standalone)" \
+            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64) for Ableton Live & Studio One. Unzip and run INSTALL_PREBUILT_MAC.command."

@@ -1,0 +1,9 @@
+build/
+build-mac/
+cmake-build-*/
+.DS_Store
+*.user
+*.xcodeproj
+*.xcworkspace
+TapeChord-macOS-Universal/
+*.zip

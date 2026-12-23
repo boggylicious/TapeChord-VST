@@ -1,0 +1,50 @@
+====================================================================
+  TAPECHORD — Ghid rapid de instalare pe macOS (Ableton & Studio One)
+====================================================================
+
+Ce contine acest pachet:
+- Codul complet nativ C++20 / JUCE 8 pentru plugin-ul TapeChord:
+  * 19 Lo-Fi & Bossa Nova Beat Kits (inclusiv Kyoto Koto, City Pop,
+    Lo-Fi House, Dub Reggae, Medieval Tavern, R&B, Indie, Sad Guitar etc.)
+  * Fraze de 4 / 8 / 16 masuri cu Lock (L) si Swap (~) pe fiecare acord
+  * 5 straturi sonore integrate (14 Keys, 7 Guitars, 6 Basses,
+    12 Drums & Foley GM + 2-Slot Atmosphere cu 9 texturi)
+  * Rack de 10 efecte Arturia-style Tape/Lo-Fi
+  * 5 manere native DRAG & DROP MIDI direct in Ableton Live / Studio One
+  * Sincronizare automata BPM/Transport cu DAW-ul + LIVE MIDI OUT
+
+--------------------------------------------------------------------
+CUM IL INSTALEZI PE MAC (3 pasi simpli):
+--------------------------------------------------------------------
+
+1. Dezarhiveaza `TapeChord_macOS_Plugin_Project.zip` oriunde pe Mac
+   (de exemplu in Desktop sau Documents).
+
+2. Deschide folderul `TapeChord-VST` si ruleaza `build_and_install_mac.command`:
+   - Daca macOS spune ca fisierul e descarcat de pe internet:
+     Click-dreapta pe `build_and_install_mac.command` -> Open -> Open
+   - Sau din Terminal (cea mai rapida varianta):
+       cd ~/Downloads/TapeChord-VST
+       chmod +x build_and_install_mac.command
+       ./build_and_install_mac.command
+
+3. Scriptul face totul automat (~1-2 minute prima data):
+   - Descarca JUCE 8.0.9
+   - Compileaza Universal Binary (Apple Silicon M1/M2/M3/M4 + Intel)
+   - Instaleaza automat:
+       ~/Library/Audio/Plug-Ins/VST3/TapeChord.vst3
+       ~/Library/Audio/Plug-Ins/Components/TapeChord.component
+       ~/Applications/TapeChord.app (aplicatie Standalone)
+
+--------------------------------------------------------------------
+CUM IL FOLOSESTI IN ABLETON LIVE / STUDIO ONE:
+--------------------------------------------------------------------
+- Deschide Ableton Live (Settings -> Plug-Ins -> Rescan daca era deja
+  deschis) -> Plug-Ins -> VST3 -> Antigravity Audio -> TapeChord.
+- Pune-l pe un MIDI Track si apasa PLAY in Ableton (sau bifeaza
+  "AUDITION PLAY" in plugin ca sa asculti si cand Ableton e oprit).
+- Cand gasesti o idee care iti place, trage cu mouse-ul direct de pe:
+    [DRAG CHORDS] [DRAG GUITAR] [DRAG BASS] [DRAG DRUMS] [DRAG ALL]
+  direct pe track-urile MIDI din Ableton Live / Studio One si pune
+  orice VST vrei tu peste note!
+====================================================================
