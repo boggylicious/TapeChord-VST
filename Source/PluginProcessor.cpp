@@ -56,19 +56,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout TapeChordAudioProcessor::cre
     params.push_back(std::make_unique<juce::AudioParameterChoice>("atmosB", "Atmos Slot B", makeChoices(kAtmosNames), ATMOS_VINYL));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("atmosLevelA", "Atmos A Level", 0.f, 1.f, 0.55f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("atmosLevelB", "Atmos B Level", 0.f, 1.f, 0.48f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("atmosTone", "Atmos Tone", 0.f, 1.f, 0.65f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("atmosTone", "Atmos Tone", 0.f, 1.f, 0.78f));
     params.push_back(std::make_unique<juce::AudioParameterBool>("atmosFollow", "Atmos Follow Play", true));
 
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxWow", "Wow & Flutter", 0.f, 1.f, 0.34f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDrive", "Tape Drive", 0.f, 1.f, 0.26f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxLp", "Lo-Fi LP", 0.f, 1.f, 0.65f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxHp", "Radio HP", 0.f, 1.f, 0.05f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxCrush", "SP-404 Crush", 0.f, 1.f, 0.10f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxChorus", "BBD Chorus", 0.f, 1.f, 0.35f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxTrem", "Rhodes Tremolo", 0.f, 1.f, 0.22f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxSpace", "Dusty Space", 0.f, 1.f, 0.44f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDelay", "Tape Echo", 0.f, 1.f, 0.24f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDuck", "Kick Auto-Duck", 0.f, 1.f, 0.22f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxWow", "Wow & Flutter", 0.f, 1.f, 0.18f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDrive", "Tape Drive", 0.f, 1.f, 0.08f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxLp", "Lo-Fi LP", 0.f, 1.f, 0.78f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxHp", "Radio HP", 0.f, 1.f, 0.03f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxCrush", "SP-404 Crush", 0.f, 1.f, 0.00f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxChorus", "BBD Chorus", 0.f, 1.f, 0.24f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxTrem", "Rhodes Tremolo", 0.f, 1.f, 0.16f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxSpace", "Dusty Space", 0.f, 1.f, 0.36f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDelay", "Tape Echo", 0.f, 1.f, 0.18f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("fxDuck", "Kick Auto-Duck", 0.f, 1.f, 0.16f));
 
     return { params.begin(), params.end() };
 }
@@ -203,6 +203,7 @@ void TapeChordAudioProcessor::applyBeatKit(int kitIndex, bool notifyHost) {
                 p->endChangeGesture();
             } else {
                 p->setValue(norm);
+                p->sendValueChangedMessageToListeners(norm);
             }
         }
     };

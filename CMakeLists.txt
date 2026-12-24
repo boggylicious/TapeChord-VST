@@ -5,7 +5,7 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build Universal Binary (Apple Silicon + Intel)")
 endif()
 
-project(TapeChord VERSION 1.0.0 LANGUAGES C CXX)
+project(TapeChord VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,14 @@ if(APPLE)
     list(APPEND TAPECHORD_FORMATS AU)
 endif()
 
+# Embed all 46 CC0 studio samples (real ambiences, drums/foley, Rhodes, Piano, Guitar, Bass, Kalimba, Harp)
+file(GLOB TAPECHORD_AUDIO_ASSETS "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Audio/*.ogg")
+juce_add_binary_data(TapeChordAssets
+    NAMESPACE TapeChordAudio
+    SOURCES ${TAPECHORD_AUDIO_ASSETS}
+)
+set_target_properties(TapeChordAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
 juce_add_plugin(TapeChord
     COMPANY_NAME "Antigravity Audio"
     BUNDLE_ID "com.antigravityaudio.tapechord"
@@ -38,7 +46,7 @@ juce_add_plugin(TapeChord
     PLUGIN_CODE TpCh
     FORMATS ${TAPECHORD_FORMATS}
     PRODUCT_NAME "TapeChord"
-    VST3_CATEGORIES Instrument Synth Generator
+    VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
 )
 
@@ -67,12 +75,15 @@ target_compile_definitions(TapeChord
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
+        JUCE_USE_OGGVORBIS=1
 )
 
 target_link_libraries(TapeChord
     PRIVATE
+        TapeChordAssets
         juce::juce_audio_utils
         juce::juce_audio_processors
+        juce::juce_audio_formats
         juce::juce_dsp
         juce::juce_gui_extra
     PUBLIC

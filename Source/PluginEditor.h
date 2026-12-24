@@ -3,27 +3,31 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
 namespace ui {
-inline const juce::Colour kBg          (0xfff6f8fb);
+inline const juce::Colour kBg          (0xfff4f6fa);
 inline const juce::Colour kCard        (0xffffffff);
-inline const juce::Colour kSubCard     (0xfff8f9fb);
-inline const juce::Colour kBorder      (0xffe1e5ec);
-inline const juce::Colour kBorderDark  (0xffcbd2de);
-inline const juce::Colour kPrimary     (0xff2b72c9);
-inline const juce::Colour kPrimarySoft (0xff8fb7e8);
-inline const juce::Colour kFoley       (0xff4a9688);
-inline const juce::Colour kSecondary   (0xffedf0f5);
-inline const juce::Colour kText        (0xff171a1f);
-inline const juce::Colour kMuted       (0xff6b7280);
-inline const juce::Colour kTrack       (0xffe2e6ee);
+inline const juce::Colour kSubCard     (0xfff7f9fc);
+inline const juce::Colour kBorder      (0xffd7dde8);
+inline const juce::Colour kBorderDark  (0xffb8c2d4);
+inline const juce::Colour kPrimary     (0xff2366bd);
+inline const juce::Colour kPrimarySoft (0xff7eabdf);
+inline const juce::Colour kPrimaryTint (0xffe8f1fc);
+inline const juce::Colour kFoley       (0xff3c8a7c);
+inline const juce::Colour kSecondary   (0xffeaedf4);
+inline const juce::Colour kText        (0xff0f172a);
+inline const juce::Colour kMuted       (0xff475569);
+inline const juce::Colour kTrack       (0xffdce2ec);
 } // namespace ui
 
-// Clean Light Modern LookAndFeel matching the TapeChord v3 Prototype
+// Clean High-Contrast Light LookAndFeel optimized for crisp 2K & Retina displays
 class TapeChordLightLookAndFeel : public juce::LookAndFeel_V4 {
 public:
+    float uiScale = 1.0f;
+
     TapeChordLightLookAndFeel() {
         setColour(juce::ResizableWindow::backgroundColourId, ui::kBg);
         setColour(juce::ComboBox::backgroundColourId, ui::kCard);
@@ -48,22 +52,45 @@ public:
         setColour(juce::ScrollBar::thumbColourId, ui::kBorderDark);
     }
 
+    juce::Font getComboBoxFont(juce::ComboBox&) override {
+        return juce::Font(juce::FontOptions(13.5f));
+    }
+
+    juce::Font getTextButtonFont(juce::TextButton& b, int) override {
+        bool bold = b.getProperties().contains("boldBtn");
+        float sz = b.getProperties().contains("pill") ? 12.8f : 13.5f;
+        return juce::Font(juce::FontOptions(sz, bold ? juce::Font::bold : juce::Font::plain));
+    }
+
+    juce::Font getPopupMenuFont() override {
+        return juce::Font(juce::FontOptions(std::clamp(13.5f * uiScale, 13.0f, 20.0f)));
+    }
+
+    juce::Font getLabelFont(juce::Label&) override {
+        return juce::Font(juce::FontOptions(13.5f));
+    }
+
     void drawComboBox(juce::Graphics& g, int width, int height, bool,
                       int, int, int, int, juce::ComboBox& box) override {
         auto r = juce::Rectangle<float>(0.5f, 0.5f, static_cast<float>(width) - 1.0f, static_cast<float>(height) - 1.0f);
         g.setColour(box.findColour(juce::ComboBox::backgroundColourId));
         g.fillRoundedRectangle(r, 7.0f);
         g.setColour(ui::kBorder);
-        g.drawRoundedRectangle(r, 7.0f, 1.0f);
+        g.drawRoundedRectangle(r, 7.0f, 1.1f);
 
         juce::Path arrow;
-        float cx = static_cast<float>(width) - 12.0f;
+        float cx = static_cast<float>(width) - 13.0f;
         float cy = static_cast<float>(height) * 0.5f;
-        arrow.startNewSubPath(cx - 3.5f, cy - 1.8f);
-        arrow.lineTo(cx, cy + 2.0f);
-        arrow.lineTo(cx + 3.5f, cy - 1.8f);
+        arrow.startNewSubPath(cx - 3.8f, cy - 2.0f);
+        arrow.lineTo(cx, cy + 2.2f);
+        arrow.lineTo(cx + 3.8f, cy - 2.0f);
         g.setColour(ui::kMuted);
-        g.strokePath(arrow, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.strokePath(arrow, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    void positionComboBoxText(juce::ComboBox& box, juce::Label& label) override {
+        label.setBounds(8, 1, box.getWidth() - 26, box.getHeight() - 2);
+        label.setFont(getComboBoxFont(box));
     }
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
@@ -79,54 +106,67 @@ public:
 
         if (!button.getToggleState() && bgColour != ui::kPrimary) {
             g.setColour(ui::kBorder);
-            g.drawRoundedRectangle(r, corner, 1.0f);
+            g.drawRoundedRectangle(r, corner, 1.1f);
         }
+    }
+
+    void drawToggleButton(juce::Graphics& g, juce::ToggleButton& button,
+                          bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override {
+        auto bounds = button.getLocalBounds().toFloat();
+        float boxSize = 16.0f;
+        float boxY = bounds.getCentreY() - boxSize * 0.5f;
+        drawTickBox(g, button, 2.0f, boxY, boxSize, boxSize,
+                    button.getToggleState(), button.isEnabled(),
+                    shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+        g.setColour(button.findColour(juce::ToggleButton::textColourId));
+        g.setFont(juce::FontOptions(13.0f, juce::Font::plain));
+        g.drawFittedText(button.getButtonText(),
+                         static_cast<int>(boxSize + 8.0f), 0,
+                         button.getWidth() - static_cast<int>(boxSize + 10.0f), button.getHeight(),
+                         juce::Justification::centredLeft, 1);
     }
 
     void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPos, float, float, juce::Slider::SliderStyle,
                           juce::Slider&) override {
         float cy = static_cast<float>(y) + static_cast<float>(height) * 0.5f;
-        float trackH = 4.5f;
-        float x0 = static_cast<float>(x) + 6.0f;
-        float w = std::max(8.0f, static_cast<float>(width) - 12.0f);
+        float trackH = 5.0f;
+        float x0 = static_cast<float>(x) + 7.0f;
+        float w = std::max(8.0f, static_cast<float>(width) - 14.0f);
 
-        // Background track
         g.setColour(ui::kTrack);
         g.fillRoundedRectangle(x0, cy - trackH * 0.5f, w, trackH, trackH * 0.5f);
 
-        // Active fill up to thumb
         float pos = std::clamp(sliderPos, x0, x0 + w);
-        g.setColour(ui::kPrimary.withAlpha(0.28f));
+        g.setColour(ui::kPrimary.withAlpha(0.32f));
         g.fillRoundedRectangle(x0, cy - trackH * 0.5f, pos - x0, trackH, trackH * 0.5f);
 
-        // Crisp circular blue thumb with white ring
-        float thumbR = 6.5f;
+        float thumbR = 7.0f;
         g.setColour(juce::Colours::white);
-        g.fillEllipse(pos - thumbR - 1.0f, cy - thumbR - 1.0f, (thumbR + 1.0f) * 2.0f, (thumbR + 1.0f) * 2.0f);
+        g.fillEllipse(pos - thumbR - 1.2f, cy - thumbR - 1.2f, (thumbR + 1.2f) * 2.0f, (thumbR + 1.2f) * 2.0f);
         g.setColour(ui::kPrimary);
         g.fillEllipse(pos - thumbR, cy - thumbR, thumbR * 2.0f, thumbR * 2.0f);
     }
 
     void drawTickBox(juce::Graphics& g, juce::Component&, float x, float y, float w, float h,
                      bool ticked, bool, bool, bool) override {
-        auto r = juce::Rectangle<float>(x, y, w, h).reduced(1.0f);
+        auto r = juce::Rectangle<float>(x, y, w, h).reduced(0.8f);
         g.setColour(ticked ? ui::kPrimary : ui::kCard);
         g.fillRoundedRectangle(r, 4.0f);
         g.setColour(ticked ? ui::kPrimary : ui::kBorderDark);
-        g.drawRoundedRectangle(r, 4.0f, 1.1f);
+        g.drawRoundedRectangle(r, 4.0f, 1.2f);
         if (ticked) {
             juce::Path tick;
             tick.startNewSubPath(r.getX() + w * 0.22f, r.getCentreY());
             tick.lineTo(r.getX() + w * 0.42f, r.getBottom() - h * 0.25f);
-            tick.lineTo(r.getRight() - w * 0.20f, r.getY() + h * 0.25f);
+            tick.lineTo(r.getRight() - w * 0.20f, r.getY() + h * 0.24f);
             g.setColour(juce::Colours::white);
-            g.strokePath(tick, juce::PathStrokeType(1.7f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath(tick, juce::PathStrokeType(1.9f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
     }
 };
 
-// Native OS Drag & Drop MIDI Handle styled like the v3 prototype export pills
+// Native OS Drag & Drop MIDI Handle
 class MidiDragHandle : public juce::Component {
 public:
     MidiDragHandle(TapeChordAudioProcessor& proc, tapechord::ExportTarget tgt, const juce::String& label, bool primary = false)
@@ -136,15 +176,16 @@ public:
 
     void paint(juce::Graphics& g) override {
         auto r = getLocalBounds().toFloat().reduced(0.5f);
-        auto bg = primary_ ? ui::kPrimary : (hover_ ? ui::kSecondary : ui::kCard);
+        auto bg = primary_ ? (hover_ ? ui::kPrimary.darker(0.08f) : ui::kPrimary)
+                           : (hover_ ? ui::kSecondary : ui::kCard);
         g.setColour(bg);
         g.fillRoundedRectangle(r, 7.0f);
         if (!primary_) {
-            g.setColour(ui::kBorder);
-            g.drawRoundedRectangle(r, 7.0f, 1.0f);
+            g.setColour(ui::kBorderDark);
+            g.drawRoundedRectangle(r, 7.0f, 1.1f);
         }
         g.setColour(primary_ ? juce::Colours::white : ui::kText);
-        g.setFont(juce::FontOptions(11.8f, primary_ ? juce::Font::bold : juce::Font::plain));
+        g.setFont(juce::FontOptions(13.0f, primary_ ? juce::Font::bold : juce::Font::plain));
         g.drawText(label_, r, juce::Justification::centred);
     }
 
@@ -172,7 +213,7 @@ private:
     bool dragged_ = false;
 };
 
-// Clean Light Cassette Reels Widget (matching top-left of screenshot)
+// Clean Light Cassette Reels Widget
 class CassetteReelWidget : public juce::Component {
 public:
     void advance(bool playing, float bpm, float wow) {
@@ -184,23 +225,23 @@ public:
     void paint(juce::Graphics& g) override {
         auto r = getLocalBounds().toFloat().reduced(0.5f);
         g.setColour(ui::kSubCard);
-        g.fillRoundedRectangle(r, 7.0f);
+        g.fillRoundedRectangle(r, 8.0f);
         g.setColour(ui::kBorder);
-        g.drawRoundedRectangle(r, 7.0f, 1.0f);
+        g.drawRoundedRectangle(r, 8.0f, 1.1f);
 
         float cy = r.getCentreY();
         for (float cx : { r.getWidth() * 0.28f, r.getWidth() * 0.72f }) {
             g.setColour(playing_ ? ui::kPrimary : ui::kMuted);
-            g.drawEllipse(cx - 10.5f, cy - 10.5f, 21.0f, 21.0f, 1.5f);
+            g.drawEllipse(cx - 11.0f, cy - 11.0f, 22.0f, 22.0f, 1.6f);
             g.setColour(ui::kText);
             for (int k = 0; k < 3; ++k) {
                 float a = angle_ + static_cast<float>(k) * 2.094395f;
-                g.drawLine(cx + std::cos(a) * 2.5f, cy + std::sin(a) * 2.5f,
-                           cx + std::cos(a) * 8.0f, cy + std::sin(a) * 8.0f, 1.3f);
+                g.drawLine(cx + std::cos(a) * 2.8f, cy + std::sin(a) * 2.8f,
+                           cx + std::cos(a) * 8.5f, cy + std::sin(a) * 8.5f, 1.4f);
             }
         }
         g.setColour(ui::kBorderDark);
-        g.drawRect(r.getCentreX() - 5.0f, cy - 4.5f, 10.0f, 9.0f, 1.0f);
+        g.drawRect(r.getCentreX() - 5.5f, cy - 4.5f, 11.0f, 9.0f, 1.1f);
     }
 
 private:
@@ -208,7 +249,7 @@ private:
     bool playing_ = false;
 };
 
-// Scrollable Quick Kit Pills Strip (all 19 Beat Kits selectable with 1 click!)
+// Scrollable Quick Kit Pills Strip
 class QuickKitBar : public juce::Component {
 public:
     explicit QuickKitBar(TapeChordAudioProcessor& p) : processor_(p) {
@@ -219,7 +260,7 @@ public:
             "Foley Room", "90s VHS", "Ambient", "SP-404"
         };
         for (int i = 0; i < tapechord::kNumKits; ++i) {
-            auto btn = std::make_unique<juce::TextButton>(kShortNames[i]);
+            auto btn = std::make_unique<juce::TextButton>(kShortNames[static_cast<size_t>(i)]);
             btn->getProperties().set("pill", true);
             btn->setClickingTogglesState(false);
             btn->onClick = [this, i] {
@@ -240,18 +281,18 @@ public:
         activeIdx_ = idx;
         for (int i = 0; i < static_cast<int>(buttons_.size()); ++i) {
             bool on = (i == activeIdx_);
-            buttons_[i]->setColour(juce::TextButton::buttonColourId, on ? ui::kPrimary : ui::kCard);
-            buttons_[i]->setColour(juce::TextButton::textColourOffId, on ? juce::Colours::white : ui::kText);
-            buttons_[i]->repaint();
+            buttons_[static_cast<size_t>(i)]->setColour(juce::TextButton::buttonColourId, on ? ui::kPrimary : ui::kCard);
+            buttons_[static_cast<size_t>(i)]->setColour(juce::TextButton::textColourOffId, on ? juce::Colours::white : ui::kText);
+            buttons_[static_cast<size_t>(i)]->repaint();
         }
     }
 
     void resized() override {
         viewport_.setBounds(getLocalBounds());
         int x = 0;
-        const int h = 24;
+        const int h = 25;
         for (auto& b : buttons_) {
-            int w = std::max(66, static_cast<int>(b->getButtonText().length()) * 7 + 20);
+            int w = std::max(74, static_cast<int>(b->getButtonText().length()) * 8 + 22);
             b->setBounds(x, 1, w, h);
             x += w + 6;
         }
@@ -266,7 +307,7 @@ private:
     int activeIdx_ = -1;
 };
 
-// Clean Light Chord Progression Cards (4 cols x N rows, scrollable for 16 bars, showing actual note names!)
+// High-Contrast Chord Progression Cards (4 cols x N rows, scrollable for 16 bars)
 class ChordStripComponent : public juce::Component {
 public:
     explicit ChordStripComponent(TapeChordAudioProcessor& p) : processor_(p) {}
@@ -278,7 +319,7 @@ public:
         auto pat = processor_.getPatternSnapshot();
         int n = pat ? static_cast<int>(pat->chords.size()) : 8;
         int rows = std::max(1, (n + 3) / 4);
-        return rows * 76;
+        return rows * 82;
     }
 
     void paint(juce::Graphics& g) override {
@@ -288,55 +329,53 @@ public:
         int n = static_cast<int>(pat->chords.size());
         constexpr int cols = 4;
         float cw = static_cast<float>(getWidth()) / static_cast<float>(cols);
-        float ch = 76.0f;
+        float ch = 82.0f;
 
         for (int i = 0; i < n; ++i) {
             int r = i / cols, c = i % cols;
             juce::Rectangle<float> box(c * cw + 3.0f, r * ch + 3.0f, cw - 6.0f, ch - 6.0f);
             bool active = (i == playBar_);
 
-            g.setColour(active ? juce::Colour(0xffedf4fd) : ui::kSubCard);
+            g.setColour(active ? ui::kPrimaryTint : ui::kSubCard);
             g.fillRoundedRectangle(box, 8.0f);
             g.setColour(active ? ui::kPrimary : ui::kBorder);
-            g.drawRoundedRectangle(box, 8.0f, active ? 1.8f : 1.0f);
+            g.drawRoundedRectangle(box, 8.0f, active ? 2.0f : 1.1f);
 
             const auto& cb = pat->chords[static_cast<size_t>(i)];
             const char* sec = (i < 4) ? "A" : ((i < 8) ? "B" : ((i < 12) ? "A'" : "C"));
 
-            // Top-left bar number + section tag
             g.setColour(ui::kMuted);
-            g.setFont(juce::FontOptions(11.0f));
+            g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
             g.drawText(juce::String(i + 1) + "  " + sec,
-                       static_cast<int>(box.getX() + 9), static_cast<int>(box.getY() + 6), 48, 14, juce::Justification::centredLeft);
+                       static_cast<int>(box.getX() + 10), static_cast<int>(box.getY() + 6), 54, 16, juce::Justification::centredLeft);
 
-            // Top-right Swap & Lock mini buttons
-            auto lockRect = juce::Rectangle<float>(box.getRight() - 25.0f, box.getY() + 5.0f, 19.0f, 18.0f);
-            auto swapRect = juce::Rectangle<float>(box.getRight() - 48.0f, box.getY() + 5.0f, 19.0f, 18.0f);
+            auto lockRect = juce::Rectangle<float>(box.getRight() - 27.0f, box.getY() + 5.0f, 21.0f, 20.0f);
+            auto swapRect = juce::Rectangle<float>(box.getRight() - 52.0f, box.getY() + 5.0f, 21.0f, 20.0f);
 
             g.setColour(ui::kCard);
-            g.fillRoundedRectangle(swapRect, 4.0f);
-            g.setColour(ui::kBorder);
-            g.drawRoundedRectangle(swapRect, 4.0f, 1.0f);
+            g.fillRoundedRectangle(swapRect, 4.5f);
+            g.setColour(ui::kBorderDark);
+            g.drawRoundedRectangle(swapRect, 4.5f, 1.0f);
             g.setColour(ui::kText);
-            g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
             g.drawText("R", swapRect, juce::Justification::centred);
 
             g.setColour(cb.locked ? ui::kPrimary : ui::kCard);
-            g.fillRoundedRectangle(lockRect, 4.0f);
-            g.setColour(cb.locked ? ui::kPrimary : ui::kBorder);
-            g.drawRoundedRectangle(lockRect, 4.0f, 1.0f);
+            g.fillRoundedRectangle(lockRect, 4.5f);
+            g.setColour(cb.locked ? ui::kPrimary : ui::kBorderDark);
+            g.drawRoundedRectangle(lockRect, 4.5f, 1.0f);
             g.setColour(cb.locked ? juce::Colours::white : ui::kMuted);
-            g.setFont(juce::FontOptions(10.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
             g.drawText(cb.locked ? "L" : "U", lockRect, juce::Justification::centred);
 
-            // Chord Name (Bold, left-aligned like prototype screenshot!)
+            // Crisp Bold Chord Name
             g.setColour(ui::kText);
-            g.setFont(juce::FontOptions(15.5f, juce::Font::bold));
+            g.setFont(juce::FontOptions(17.5f, juce::Font::bold));
             g.drawText(cb.label,
-                       static_cast<int>(box.getX() + 9), static_cast<int>(box.getY() + 26),
-                       static_cast<int>(box.getWidth() - 18), 22, juce::Justification::centredLeft);
+                       static_cast<int>(box.getX() + 10), static_cast<int>(box.getY() + 27),
+                       static_cast<int>(box.getWidth() - 20), 24, juce::Justification::centredLeft);
 
-            // Actual Note Names (A3 · C4 · E4 · F4 · G4)
+            // Actual Note Names
             juce::String notesStr;
             for (size_t ni = 0; ni < cb.notes.size(); ++ni) {
                 int m = cb.notes[ni];
@@ -344,10 +383,10 @@ public:
                 notesStr += juce::String(tapechord::kNoteNames[static_cast<size_t>(m % 12)]) + juce::String((m / 12) - 1);
             }
             g.setColour(ui::kMuted);
-            g.setFont(juce::FontOptions(10.2f));
+            g.setFont(juce::FontOptions(12.0f));
             g.drawText(notesStr,
-                       static_cast<int>(box.getX() + 9), static_cast<int>(box.getBottom() - 19),
-                       static_cast<int>(box.getWidth() - 18), 14, juce::Justification::centredLeft, true);
+                       static_cast<int>(box.getX() + 10), static_cast<int>(box.getBottom() - 21),
+                       static_cast<int>(box.getWidth() - 20), 16, juce::Justification::centredLeft, true);
         }
     }
 
@@ -357,7 +396,7 @@ public:
         int n = static_cast<int>(pat->chords.size());
         constexpr int cols = 4;
         float cw = static_cast<float>(getWidth()) / static_cast<float>(cols);
-        float ch = 76.0f;
+        float ch = 82.0f;
 
         int c = std::clamp(static_cast<int>(e.position.x / cw), 0, cols - 1);
         int r = std::max(0, static_cast<int>(e.position.y / ch));
@@ -365,8 +404,8 @@ public:
         if (idx >= n) return;
 
         juce::Rectangle<float> box(c * cw + 3.0f, r * ch + 3.0f, cw - 6.0f, ch - 6.0f);
-        auto lockRect = juce::Rectangle<float>(box.getRight() - 25.0f, box.getY() + 5.0f, 19.0f, 18.0f);
-        auto swapRect = juce::Rectangle<float>(box.getRight() - 48.0f, box.getY() + 5.0f, 19.0f, 18.0f);
+        auto lockRect = juce::Rectangle<float>(box.getRight() - 27.0f, box.getY() + 5.0f, 21.0f, 20.0f);
+        auto swapRect = juce::Rectangle<float>(box.getRight() - 52.0f, box.getY() + 5.0f, 21.0f, 20.0f);
 
         if (lockRect.contains(e.position)) processor_.toggleChordLock(idx);
         else if (swapRect.contains(e.position)) processor_.swapSingleChord(idx);
@@ -379,7 +418,7 @@ private:
     int playBar_ = -1;
 };
 
-// Clean Light Rounded-Cell 12x16 Drum & Foley Grid (matching screenshot!)
+// High-Contrast 12x16 Drum & Foley Grid
 class DrumGridComponent : public juce::Component {
 public:
     explicit DrumGridComponent(TapeChordAudioProcessor& p) : processor_(p) {}
@@ -389,47 +428,47 @@ public:
     void paint(juce::Graphics& g) override {
         auto pat = processor_.getPatternSnapshot();
         if (!pat) return;
-        const int labelW = 66;
+        const int labelW = 82;
         const float rowH = static_cast<float>(getHeight()) / static_cast<float>(tapechord::kNumDrumLanes);
         const float colW = static_cast<float>(getWidth() - labelW) / 16.0f;
 
         for (int lane = 0; lane < tapechord::kNumDrumLanes; ++lane) {
             float y = static_cast<float>(lane) * rowH;
             const auto& info = tapechord::kDrumLanes[static_cast<size_t>(lane)];
-            g.setColour(info.isFoley ? ui::kMuted : ui::kText);
-            g.setFont(juce::FontOptions(11.0f, info.isFoley ? juce::Font::italic : juce::Font::plain));
+            g.setColour(info.isFoley ? ui::kFoley : ui::kText);
+            g.setFont(juce::FontOptions(12.6f, info.isFoley ? juce::Font::italic : juce::Font::bold));
             g.drawText(info.isFoley ? (juce::String("+ ") + info.name) : juce::String(info.name),
                        0, static_cast<int>(y), labelW - 6, static_cast<int>(rowH), juce::Justification::centredLeft);
 
             for (int s = 0; s < 16; ++s) {
                 float x = static_cast<float>(labelW) + static_cast<float>(s) * colW;
-                juce::Rectangle<float> cell(x + 1.8f, y + 1.5f, colW - 3.6f, rowH - 3.0f);
+                juce::Rectangle<float> cell(x + 1.8f, y + 1.6f, colW - 3.6f, rowH - 3.2f);
                 float v = pat->drumGrid[static_cast<size_t>(lane)][static_cast<size_t>(s)];
 
                 if (v > 0.01f) {
                     if (info.isFoley) {
-                        g.setColour(v < 0.45f ? ui::kFoley.withAlpha(0.45f) : ui::kFoley);
+                        g.setColour(v < 0.45f ? ui::kFoley.withAlpha(0.48f) : ui::kFoley);
                     } else {
                         g.setColour(v < 0.45f ? ui::kPrimarySoft : ui::kPrimary);
                     }
-                    g.fillRoundedRectangle(cell, 4.0f);
+                    g.fillRoundedRectangle(cell, 4.5f);
                 } else {
                     g.setColour(ui::kSubCard);
-                    g.fillRoundedRectangle(cell, 4.0f);
+                    g.fillRoundedRectangle(cell, 4.5f);
                     g.setColour((s % 4 == 0) ? ui::kBorderDark : ui::kBorder);
-                    g.drawRoundedRectangle(cell, 4.0f, 0.9f);
+                    g.drawRoundedRectangle(cell, 4.5f, 1.0f);
                 }
 
                 if (s == playStep_) {
                     g.setColour(ui::kText);
-                    g.drawRoundedRectangle(cell, 4.0f, 1.5f);
+                    g.drawRoundedRectangle(cell, 4.5f, 1.7f);
                 }
             }
         }
     }
 
     void mouseDown(const juce::MouseEvent& e) override {
-        const int labelW = 66;
+        const int labelW = 82;
         const float rowH = static_cast<float>(getHeight()) / static_cast<float>(tapechord::kNumDrumLanes);
         int lane = std::clamp(static_cast<int>(e.position.y / rowH), 0, tapechord::kNumDrumLanes - 1);
         if (e.position.x < labelW) {
@@ -447,8 +486,20 @@ private:
     int playStep_ = -1;
 };
 
+// Scalable logical canvas so all vector graphics & text render razor-sharp at 100%-150% on 2K/4K/Retina
+class ScaledCanvasComponent : public juce::Component {
+public:
+    std::function<void(juce::Graphics&)> onPaint;
+    void paint(juce::Graphics& g) override {
+        if (onPaint) onPaint(g);
+    }
+};
+
 class TapeChordAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
+    static constexpr int kBaseW = 1280;
+    static constexpr int kBaseH = 860;
+
     explicit TapeChordAudioProcessorEditor(TapeChordAudioProcessor&);
     ~TapeChordAudioProcessorEditor() override;
 
@@ -456,17 +507,22 @@ public:
     void resized() override;
 
 private:
+    void paintCanvas(juce::Graphics&);
+    void layoutCanvas();
+    void applyZoomFactor(float scale);
     void timerCallback() override;
     void updateLiveReadouts();
 
     TapeChordAudioProcessor& processor_;
     TapeChordLightLookAndFeel lnf_;
+    ScaledCanvasComponent content_;
 
     // Header
     CassetteReelWidget tapeReels_;
     QuickKitBar quickKitBar_;
-    juce::TextButton playBtn_{ "PLAY" }, randKitBtn_{ "Random Kit" }, genAllBtn_{ "Generate Notes" };
+    juce::TextButton playBtn_{ "PLAY" }, randKitBtn_{ "Random Kit" }, genAllBtn_{ "Generate" };
     juce::ToggleButton midiOutBtn_{ "MIDI Out" };
+    juce::ComboBox zoomBox_;
     juce::ComboBox kitBox_, keyBox_, scaleBox_, barsBox_;
     juce::Slider bpmSlider_, masterSlider_;
 
@@ -492,15 +548,15 @@ private:
     juce::Slider atmosALevel_, atmosBLevel_, atmosTone_;
     juce::ToggleButton atmosFollowBtn_{ "Follow Play" };
 
-    // Right: 10 Horizontal Arturia-style FX Cards (matching screenshot!)
+    // Right: 10 Horizontal Arturia-style FX Cards
     static constexpr int kNumFx = 10;
     std::array<juce::Slider, kNumFx> fxSliders_;
     juce::TextButton resetFxBtn_{ "Reset FX" };
 
-    // Live value strings drawn cleanly in paint()
+    // Live value strings drawn cleanly in paintCanvas()
     juce::String barBadgeText_{ "BAR 1 / 8" };
     juce::String bpmText_{ "84" }, volText_{ "84%" }, swingText_{ "53%" }, pocketText_{ "8ms" };
-    juce::String atmosAText_{ "55%" }, atmosBText_{ "48%" }, atmosToneText_{ "4.5kHz" }, atmosSumText_{ "Ocean + Vinyl" };
+    juce::String atmosAText_{ "55%" }, atmosBText_{ "48%" }, atmosToneText_{ "7.2kHz" }, atmosSumText_{ "Ocean + Vinyl" };
     std::array<juce::String, kNumFx> fxValTexts_;
 
     // APVTS Attachments

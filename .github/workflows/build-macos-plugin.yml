@@ -72,7 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v2.0.${{ github.run_number }}"
           gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
-            --title "TapeChord $TAG (macOS VST3 + AU + Standalone, auval verified)" \
-            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), verified with Apple auval. Unzip and run INSTALL_PREBUILT_MAC.command."
+            --title "TapeChord $TAG (Real CC0 Samples + Zero-Distortion DSP + Crisp 2K UI)" \
+            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), verified with Apple auval. Includes 46 embedded CC0 real studio & nature field recordings (Ocean, Rain, River, Forest, Fire, Cafe, Night, Wind, Vinyl, 1977 Rhodes, Steinway Piano, Guitar, Upright Bass, Kalimba, Harp, 13 Studio Drums/Foley), clean zero-distortion headroom, and crisp vector-scaled 2K UI (90%-150% Zoom). Unzip and double-click INSTALL_PREBUILT_MAC.command."
