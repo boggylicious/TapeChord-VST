@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 
 echo "============================================================"
-echo "   TAPECHORD v3.0 STUDIO + TAPECHORD FX — Installer macOS"
+echo "   TAPECHORD v4.0 STUDIO (7 PACKS) + TAPECHORD FX — macOS"
 echo "============================================================"
 echo ""
 

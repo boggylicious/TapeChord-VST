@@ -87,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v3.0.${{ github.run_number }}"
+          TAG="v4.0.${{ github.run_number }}"
           gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
-            --title "TapeChord Studio $TAG (TapeChord + TapeChord FX + 480 HD 48kHz Studio Samples)" \
-            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), BOTH TapeChord Instrument and TapeChord FX Audio Effect verified with Apple auval! Includes 480 HD 48kHz multi-velocity studio samples (Rhodes MkI, Wurlitzer EP200, Pianet T, Una Corda Felt Piano, Studio Acoustic & Electric Guitars, Sneaky Upright & P-Bass, 4 genre Drum Kits, 9 Stereo Ambiences), Dattorro Studio Plate Reverb, Zero-Clash Harmony Engine, 24-bit WAV + MIDI Drag & Drop, clean 2K UI, and 2-second Mac installer."
+            --title "TapeChord Studio $TAG — 7 Genre Expansion Packs + TapeChord FX (macOS Universal)" \
+            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), BOTH TapeChord Instrument and TapeChord FX Audio Effect verified with Apple auval! 7 Expansion Packs (Lo-Fi & Bossa, Afro & Deep House, Neo-Soul & R&B, UKG 2-Step & Liquid DnB, Synthwave & Nu-Disco Funk, Cinematic & Film, Melodic Trap & Hip-Hop), 35 Beat Kits, 8 Studio Drum Kits, 18 Keys (incl. Studio Strings, CP80, Analog Synth, Rhodes, Wurli, Pianet, Felt Piano), 10 Basses (incl. Slap, 808 Glide, Reese, Afro Log-Drum), 24-bit FX WAV + MIDI Drag & Drop, Dattorro Plate Reverb, Zero-Clash Harmony Engine, and 2-second Mac installer."

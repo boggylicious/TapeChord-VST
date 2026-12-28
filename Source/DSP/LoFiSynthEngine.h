@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace tapechord {
@@ -29,102 +31,137 @@ struct SynthParams {
     bool isTransportPlaying = false;
 };
 
-// Shared immutable studio sample bank (loaded once per process -> instant DAW instantiation & zero duplicate RAM!)
-struct SharedStudioLibrary {
-    // Dense 48kHz multi-velocity Keys banks
-    std::vector<DecodedSample> rhodes, wurli, piano, pianet, kalimba, harp;
-    // Dense 48kHz multi-velocity + round-robin Guitar banks
-    std::vector<DecodedSample> gtrAcoustic, gtrElectric;
-    // Dense 48kHz round-robin Bass banks
-    std::vector<DecodedSample> bassUpright, bassElectric;
-    // 4 Dedicated Studio Drum Kits (0=bossa, 1=lofi, 2=rusty, 3=studio) x 12 lanes x 2 vel x 2 RR
-    std::array<std::array<std::array<std::array<DecodedSample, 2>, 2>, kNumDrumLanes>, 4> drumKits;
-    bool hdLoaded = false;
+using SampleBank = std::vector<DecodedSample>;
+using SampleBankPtr = std::shared_ptr<const SampleBank>;
 
-    static const SharedStudioLibrary& get() {
+struct DrumKitBank {
+    std::array<std::array<std::array<DecodedSample, 2>, 2>, kNumDrumLanes> lanes;
+    bool valid = false;
+};
+using DrumKitPtr = std::shared_ptr<const DrumKitBank>;
+
+// Lazy-loaded, process-wide shared HD 48kHz Studio Library!
+// Loads each instrument/drum bank on demand (~20-40ms) and caches it permanently in RAM:
+// instant DAW scan/startup even with 1,000+ HD studio samples (or multi-GB libraries)!
+class SharedStudioLibrary {
+public:
+    static SharedStudioLibrary& get() {
         static SharedStudioLibrary instance;
         return instance;
     }
 
-private:
-    SharedStudioLibrary() {
-        auto libDir = SampleLibraryHelper::findLibraryDir();
-        if (libDir.isDirectory()) {
-            rhodes      = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/rhodes"));
-            wurli       = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/wurli"));
-            piano       = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/piano"));
-            pianet      = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/pianet"));
-            kalimba     = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/kalimba"));
-            harp        = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/harp"));
-            gtrAcoustic = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Guitars/acoustic"));
-            gtrElectric = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Guitars/electric"));
-            bassUpright = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Bass/upright"));
-            bassElectric= SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Bass/electric"));
+    bool hasExternalLibrary() const { return libDir_.isDirectory(); }
 
-            const char* kitNames[4] = { "bossa", "lofi", "rusty", "studio" };
-            for (int k = 0; k < 4; ++k) {
-                auto kDir = libDir.getChildFile("Drums").getChildFile(kitNames[k]);
+    SampleBankPtr getKeysBank(const std::string& name) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        auto it = keysCache_.find(name);
+        if (it != keysCache_.end()) return it->second;
+
+        auto bank = std::make_shared<SampleBank>();
+        if (libDir_.isDirectory())
+            *bank = SampleLibraryHelper::loadKeyBank(libDir_.getChildFile("Keys").getChildFile(name));
+
+        // Clean fallbacks if a specific expansion bank is absent
+        if (bank->empty()) {
+            if (name == "piano" || name == "cp80") {
+                addEmb(*bank, TapeChordAudio::piano_48_ogg, TapeChordAudio::piano_48_oggSize, 48);
+                addEmb(*bank, TapeChordAudio::piano_57_ogg, TapeChordAudio::piano_57_oggSize, 57);
+                addEmb(*bank, TapeChordAudio::piano_60_ogg, TapeChordAudio::piano_60_oggSize, 60);
+                addEmb(*bank, TapeChordAudio::piano_69_ogg, TapeChordAudio::piano_69_oggSize, 69);
+            } else if (name == "kalimba") {
+                addEmb(*bank, TapeChordAudio::kalimba_47_ogg, TapeChordAudio::kalimba_47_oggSize, 47);
+                addEmb(*bank, TapeChordAudio::kalimba_54_ogg, TapeChordAudio::kalimba_54_oggSize, 54);
+                addEmb(*bank, TapeChordAudio::kalimba_61_ogg, TapeChordAudio::kalimba_61_oggSize, 61);
+                addEmb(*bank, TapeChordAudio::kalimba_69_ogg, TapeChordAudio::kalimba_69_oggSize, 69);
+            } else if (name == "harp" || name == "lyre") {
+                addEmb(*bank, TapeChordAudio::harp_48_ogg, TapeChordAudio::harp_48_oggSize, 48);
+                addEmb(*bank, TapeChordAudio::harp_58_ogg, TapeChordAudio::harp_58_oggSize, 58);
+                addEmb(*bank, TapeChordAudio::harp_60_ogg, TapeChordAudio::harp_60_oggSize, 60);
+                addEmb(*bank, TapeChordAudio::harp_70_ogg, TapeChordAudio::harp_70_oggSize, 70);
+            } else if (name == "rhodes" || name == "wurli" || name == "pianet") {
+                addEmb(*bank, TapeChordAudio::rhodes_45_ogg, TapeChordAudio::rhodes_45_oggSize, 45);
+                addEmb(*bank, TapeChordAudio::rhodes_55_ogg, TapeChordAudio::rhodes_55_oggSize, 55);
+                addEmb(*bank, TapeChordAudio::rhodes_62_ogg, TapeChordAudio::rhodes_62_oggSize, 62);
+                addEmb(*bank, TapeChordAudio::rhodes_71_ogg, TapeChordAudio::rhodes_71_oggSize, 71);
+            }
+        }
+        keysCache_[name] = bank;
+        return bank;
+    }
+
+    SampleBankPtr getGuitarBank(const std::string& name) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        auto it = guitarCache_.find(name);
+        if (it != guitarCache_.end()) return it->second;
+
+        auto bank = std::make_shared<SampleBank>();
+        if (libDir_.isDirectory())
+            *bank = SampleLibraryHelper::loadKeyBank(libDir_.getChildFile("Guitars").getChildFile(name));
+
+        if (bank->empty() && name != "electric" && libDir_.isDirectory())
+            *bank = SampleLibraryHelper::loadKeyBank(libDir_.getChildFile("Guitars/electric"));
+
+        if (bank->empty()) {
+            addEmb(*bank, TapeChordAudio::gtr_52_ogg, TapeChordAudio::gtr_52_oggSize, 52);
+            addEmb(*bank, TapeChordAudio::gtr_57_ogg, TapeChordAudio::gtr_57_oggSize, 57);
+            addEmb(*bank, TapeChordAudio::gtr_62_ogg, TapeChordAudio::gtr_62_oggSize, 62);
+            addEmb(*bank, TapeChordAudio::gtr_67_ogg, TapeChordAudio::gtr_67_oggSize, 67);
+        }
+        guitarCache_[name] = bank;
+        return bank;
+    }
+
+    SampleBankPtr getBassBank(const std::string& name) {
+        std::lock_guard<std::mutex> lk(mtx_);
+        auto it = bassCache_.find(name);
+        if (it != bassCache_.end()) return it->second;
+
+        auto bank = std::make_shared<SampleBank>();
+        if (libDir_.isDirectory())
+            *bank = SampleLibraryHelper::loadKeyBank(libDir_.getChildFile("Bass").getChildFile(name));
+
+        if (bank->empty() && name != "electric" && libDir_.isDirectory())
+            *bank = SampleLibraryHelper::loadKeyBank(libDir_.getChildFile("Bass/electric"));
+
+        if (bank->empty()) {
+            addEmb(*bank, TapeChordAudio::bass_39_ogg, TapeChordAudio::bass_39_oggSize, 39);
+            addEmb(*bank, TapeChordAudio::bass_43_ogg, TapeChordAudio::bass_43_oggSize, 43);
+            addEmb(*bank, TapeChordAudio::bass_46_ogg, TapeChordAudio::bass_46_oggSize, 46);
+            addEmb(*bank, TapeChordAudio::bass_50_ogg, TapeChordAudio::bass_50_oggSize, 50);
+        }
+        bassCache_[name] = bank;
+        return bank;
+    }
+
+    DrumKitPtr getDrumKit(int kitIndex) {
+        int k = std::clamp(kitIndex, 0, kNumDrumKits - 1);
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (drumCache_[static_cast<size_t>(k)]) return drumCache_[static_cast<size_t>(k)];
+
+        static const char* kKitDirs[kNumDrumKits] = {
+            "bossa", "lofi", "rusty", "studio", "house909", "synth80s", "dnb_ukg", "trap808"
+        };
+        auto kit = std::make_shared<DrumKitBank>();
+        int loadedCount = 0;
+        if (libDir_.isDirectory()) {
+            auto kDir = libDir_.getChildFile("Drums").getChildFile(kKitDirs[k]);
+            if (kDir.isDirectory()) {
                 for (int l = 0; l < kNumDrumLanes; ++l) {
                     for (int v = 0; v < 2; ++v) {
                         for (int r = 0; r < 2; ++r) {
                             auto fn = juce::String::formatted("l%02d_v%d_r%d.ogg", l, v, r);
                             auto ds = SampleLibraryHelper::decodeAudioFile(kDir.getChildFile(fn));
-                            if (ds.valid())
-                                drumKits[static_cast<size_t>(k)][static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)] = std::move(ds);
+                            if (ds.valid()) {
+                                kit->lanes[static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)] = std::move(ds);
+                                ++loadedCount;
+                            }
                         }
                     }
                 }
             }
-            hdLoaded = !rhodes.empty() && !gtrAcoustic.empty();
         }
 
-        // Graceful fallback to embedded BinaryData if external Library wasn't found
-        auto addEmb = [](std::vector<DecodedSample>& dst, const void* d, int sz, int midi) {
-            auto s = SampleLibraryHelper::decodeOggMemory(d, sz, midi);
-            if (s.valid()) dst.push_back(std::move(s));
-        };
-        if (rhodes.empty()) {
-            addEmb(rhodes, TapeChordAudio::rhodes_45_ogg, TapeChordAudio::rhodes_45_oggSize, 45);
-            addEmb(rhodes, TapeChordAudio::rhodes_55_ogg, TapeChordAudio::rhodes_55_oggSize, 55);
-            addEmb(rhodes, TapeChordAudio::rhodes_62_ogg, TapeChordAudio::rhodes_62_oggSize, 62);
-            addEmb(rhodes, TapeChordAudio::rhodes_71_ogg, TapeChordAudio::rhodes_71_oggSize, 71);
-        }
-        if (wurli.empty()) wurli = rhodes;
-        if (pianet.empty()) pianet = rhodes;
-        if (piano.empty()) {
-            addEmb(piano, TapeChordAudio::piano_48_ogg, TapeChordAudio::piano_48_oggSize, 48);
-            addEmb(piano, TapeChordAudio::piano_57_ogg, TapeChordAudio::piano_57_oggSize, 57);
-            addEmb(piano, TapeChordAudio::piano_60_ogg, TapeChordAudio::piano_60_oggSize, 60);
-            addEmb(piano, TapeChordAudio::piano_69_ogg, TapeChordAudio::piano_69_oggSize, 69);
-        }
-        if (kalimba.empty()) {
-            addEmb(kalimba, TapeChordAudio::kalimba_47_ogg, TapeChordAudio::kalimba_47_oggSize, 47);
-            addEmb(kalimba, TapeChordAudio::kalimba_54_ogg, TapeChordAudio::kalimba_54_oggSize, 54);
-            addEmb(kalimba, TapeChordAudio::kalimba_61_ogg, TapeChordAudio::kalimba_61_oggSize, 61);
-            addEmb(kalimba, TapeChordAudio::kalimba_69_ogg, TapeChordAudio::kalimba_69_oggSize, 69);
-        }
-        if (harp.empty()) {
-            addEmb(harp, TapeChordAudio::harp_48_ogg, TapeChordAudio::harp_48_oggSize, 48);
-            addEmb(harp, TapeChordAudio::harp_58_ogg, TapeChordAudio::harp_58_oggSize, 58);
-            addEmb(harp, TapeChordAudio::harp_60_ogg, TapeChordAudio::harp_60_oggSize, 60);
-            addEmb(harp, TapeChordAudio::harp_70_ogg, TapeChordAudio::harp_70_oggSize, 70);
-        }
-        if (gtrElectric.empty()) {
-            addEmb(gtrElectric, TapeChordAudio::gtr_52_ogg, TapeChordAudio::gtr_52_oggSize, 52);
-            addEmb(gtrElectric, TapeChordAudio::gtr_57_ogg, TapeChordAudio::gtr_57_oggSize, 57);
-            addEmb(gtrElectric, TapeChordAudio::gtr_62_ogg, TapeChordAudio::gtr_62_oggSize, 62);
-            addEmb(gtrElectric, TapeChordAudio::gtr_67_ogg, TapeChordAudio::gtr_67_oggSize, 67);
-        }
-        if (gtrAcoustic.empty()) gtrAcoustic = gtrElectric;
-        if (bassUpright.empty()) {
-            addEmb(bassUpright, TapeChordAudio::bass_39_ogg, TapeChordAudio::bass_39_oggSize, 39);
-            addEmb(bassUpright, TapeChordAudio::bass_43_ogg, TapeChordAudio::bass_43_oggSize, 43);
-            addEmb(bassUpright, TapeChordAudio::bass_46_ogg, TapeChordAudio::bass_46_oggSize, 46);
-            addEmb(bassUpright, TapeChordAudio::bass_50_ogg, TapeChordAudio::bass_50_oggSize, 50);
-        }
-        if (bassElectric.empty()) bassElectric = bassUpright;
-
-        // Fill any missing drum kit slot with embedded drum fallback
+        // Fill any missing slot with clean embedded drum fallback so ZERO lanes are ever silent
         const std::array<std::pair<const void*, int>, kNumDrumLanes> embDrums = {{
             { TapeChordAudio::drum_kick_ogg,   TapeChordAudio::drum_kick_oggSize },
             { TapeChordAudio::drum_snare_ogg,  TapeChordAudio::drum_snare_oggSize },
@@ -139,19 +176,35 @@ private:
             { TapeChordAudio::drum_paper_ogg,  TapeChordAudio::drum_paper_oggSize },
             { TapeChordAudio::drum_click_ogg,  TapeChordAudio::drum_click_oggSize }
         }};
-        for (int k = 0; k < 4; ++k) {
-            for (int l = 0; l < kNumDrumLanes; ++l) {
-                for (int v = 0; v < 2; ++v) {
-                    for (int r = 0; r < 2; ++r) {
-                        auto& slot = drumKits[static_cast<size_t>(k)][static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)];
-                        if (!slot.valid())
-                            slot = SampleLibraryHelper::decodeOggMemory(embDrums[static_cast<size_t>(l)].first,
-                                                                        embDrums[static_cast<size_t>(l)].second);
-                    }
+        for (int l = 0; l < kNumDrumLanes; ++l) {
+            for (int v = 0; v < 2; ++v) {
+                for (int r = 0; r < 2; ++r) {
+                    auto& slot = kit->lanes[static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)];
+                    if (!slot.valid())
+                        slot = SampleLibraryHelper::decodeOggMemory(embDrums[static_cast<size_t>(l)].first,
+                                                                    embDrums[static_cast<size_t>(l)].second);
                 }
             }
         }
+        kit->valid = (loadedCount > 0);
+        drumCache_[static_cast<size_t>(k)] = kit;
+        return kit;
     }
+
+private:
+    SharedStudioLibrary() {
+        libDir_ = SampleLibraryHelper::findLibraryDir();
+    }
+
+    static void addEmb(SampleBank& dst, const void* d, int sz, int midi) {
+        auto s = SampleLibraryHelper::decodeOggMemory(d, sz, midi);
+        if (s.valid()) dst.push_back(std::move(s));
+    }
+
+    juce::File libDir_;
+    std::mutex mtx_;
+    std::unordered_map<std::string, SampleBankPtr> keysCache_, guitarCache_, bassCache_;
+    std::array<DrumKitPtr, kNumDrumKits> drumCache_{};
 };
 
 class LoFiSynthEngine {
@@ -159,10 +212,8 @@ public:
     void prepare(double sampleRate, int maxBlockSize) {
         sr_ = std::max(22050.0, sampleRate);
         invSr_ = 1.0f / static_cast<float>(sr_);
-        lib_ = &SharedStudioLibrary::get();
         fx_.prepare(sr_, maxBlockSize);
 
-        // Warm Jazz Guitar Amp/Cabinet Filters (turns clean electric into rich Fender Twin / JC-120 warmth!)
         juce::dsp::ProcessSpec spec{ sr_, static_cast<juce::uint32>(std::max(64, maxBlockSize)), 2 };
         gtrCabLp_.prepare(spec);
         gtrCabLp_.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
@@ -174,7 +225,17 @@ public:
         gtrCabHp_.setCutoffFrequency(110.0f);
         gtrCabHp_.setResonance(0.707f);
 
+        // Pre-warm default Bossa kit banks so first note is zero-latency!
+        preloadBanks(0, 0, 0, 0);
         resetVoices();
+    }
+
+    void preloadBanks(int keysPreset, int guitarPreset, int bassPreset, int drumStyle) {
+        auto& lib = SharedStudioLibrary::get();
+        if (auto kName = keysBankNameForPreset(keysPreset); !kName.empty()) (void)lib.getKeysBank(kName);
+        (void)lib.getGuitarBank(guitarBankNameForPreset(guitarPreset));
+        if (auto bName = bassBankNameForPreset(bassPreset); !bName.empty()) (void)lib.getBassBank(bName);
+        (void)lib.getDrumKit(selectDrumKitForStyle(drumStyle));
     }
 
     void resetVoices() {
@@ -188,10 +249,7 @@ public:
         fx_.reset();
     }
 
-    bool isHdLibraryLoaded() const { return lib_ && lib_->hdLoaded; }
-
     void triggerKeys(int midi, float vel, float durSec, int preset) {
-        if (!lib_) return;
         int slot = findVoiceSlot(keysVoices_);
         auto& v = keysVoices_[static_cast<size_t>(slot)];
         v.active = true;
@@ -205,23 +263,18 @@ public:
         v.fltL = v.fltR = 0.0f;
         v.samplePos = 0.0;
         v.sample = nullptr;
-        v.pan = std::clamp((static_cast<float>(midi) - 62.0f) * 0.018f, -0.35f, 0.35f); // natural piano stereo spread!
+        v.bankRef.reset();
+        v.pan = std::clamp((static_cast<float>(midi) - 62.0f) * 0.018f, -0.35f, 0.35f);
 
         ++rrCounter_;
-        if (preset == 0 || preset == 1) {
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->rhodes, midi, v.vel, rrCounter_);
-        } else if (preset == 2) {
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->wurli, midi, v.vel, rrCounter_);
-        } else if (preset == 3 || preset == 6) {
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->piano, midi, v.vel, rrCounter_);
-        } else if (preset == 4) {
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->pianet, midi, v.vel, rrCounter_);
-        } else if (preset == 9 || preset == 10) {
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->harp, midi, v.vel, rrCounter_);
-        } else if (preset == 11 || preset == 12 || preset == 13) {
+        std::string bName = keysBankNameForPreset(preset);
+        if (!bName.empty()) {
             int targetMidi = (preset == 13) ? std::min(88, midi + 12) : midi;
-            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->kalimba, targetMidi, v.vel, rrCounter_);
-            if (preset == 13) v.midi = targetMidi;
+            v.bankRef = SharedStudioLibrary::get().getKeysBank(bName);
+            if (v.bankRef && !v.bankRef->empty()) {
+                v.sample = SampleLibraryHelper::pickVelocityAndRR(*v.bankRef, targetMidi, v.vel, rrCounter_);
+                if (preset == 13) v.midi = targetMidi;
+            }
         }
 
         if (v.sample && v.sample->valid()) {
@@ -234,7 +287,6 @@ public:
     }
 
     void triggerGuitar(int midi, float vel, float durSec, int preset) {
-        if (!lib_) return;
         int slot = findVoiceSlot(guitarVoices_);
         auto& v = guitarVoices_[static_cast<size_t>(slot)];
         v.active = true;
@@ -242,17 +294,18 @@ public:
         v.midi = midi;
         v.vel = std::clamp(vel, 0.08f, 1.0f);
         v.age = 0.0f;
-        v.dur = std::max(0.12f, durSec);
+        v.dur = std::max(0.10f, durSec);
         v.tremPhase = 0.0f;
         v.fltL = v.fltR = 0.0f;
         v.samplePos = 0.0;
-        v.pan = 0.16f + randSigned() * 0.10f; // organic right-of-center guitar placement
+        v.pan = 0.16f + randSigned() * 0.10f;
 
         ++rrCounter_;
-        // Acoustic presets (0 = Bossa Warm Acoustic, 3 = Intimate Bedroom Acoustic) use REAL Studio Acoustic Guitar!
-        bool useAcoustic = (preset == 0 || preset == 3);
-        const auto& bank = useAcoustic ? lib_->gtrAcoustic : lib_->gtrElectric;
-        v.sample = SampleLibraryHelper::pickVelocityAndRR(bank, midi, v.vel, rrCounter_);
+        v.bankRef = SharedStudioLibrary::get().getGuitarBank(guitarBankNameForPreset(preset));
+        v.sample = (v.bankRef && !v.bankRef->empty())
+            ? SampleLibraryHelper::pickVelocityAndRR(*v.bankRef, midi, v.vel, rrCounter_)
+            : nullptr;
+
         if (v.sample && v.sample->valid()) {
             double semi = static_cast<double>(midi - v.sample->rootMidi);
             v.sampleInc = (v.sample->sampleRate / sr_) * std::pow(2.0, semi / 12.0);
@@ -262,7 +315,6 @@ public:
     }
 
     void triggerBass(int midi, float vel, float durSec, int preset) {
-        if (!lib_) return;
         float targetF = midiToFreq(midi);
         if (!bassVoice_.active) bassVoice_.curFreq = targetF;
         bassVoice_.active = true;
@@ -273,14 +325,16 @@ public:
         bassVoice_.age = 0.0f;
         bassVoice_.dur = std::max(0.14f, durSec);
         bassVoice_.samplePos = 0.0;
+        bassVoice_.sample = nullptr;
+        bassVoice_.bankRef.reset();
         ++rrCounter_;
 
-        if (preset == 0 || preset == 3)
-            bassVoice_.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->bassUpright, midi, bassVoice_.vel, rrCounter_);
-        else if (preset == 1 || preset == 5)
-            bassVoice_.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->bassElectric, midi, bassVoice_.vel, rrCounter_);
-        else
-            bassVoice_.sample = nullptr;
+        std::string bName = bassBankNameForPreset(preset);
+        if (!bName.empty()) {
+            bassVoice_.bankRef = SharedStudioLibrary::get().getBassBank(bName);
+            if (bassVoice_.bankRef && !bassVoice_.bankRef->empty())
+                bassVoice_.sample = SampleLibraryHelper::pickVelocityAndRR(*bassVoice_.bankRef, midi, bassVoice_.vel, rrCounter_);
+        }
 
         if (bassVoice_.sample && bassVoice_.sample->valid()) {
             double semi = static_cast<double>(midi - bassVoice_.sample->rootMidi);
@@ -291,10 +345,9 @@ public:
     }
 
     void triggerDrum(int lane, float vel, int drumStyle, float fxDuck) {
-        if (!lib_ || lane < 0 || lane >= kNumDrumLanes) return;
+        if (lane < 0 || lane >= kNumDrumLanes) return;
         if (lane == 0) fx_.triggerKickDuck(fxDuck);
 
-        // Choke open hi-hat when closed hi-hat hits (realistic drummer!)
         if (lane == 3) {
             for (auto& d : drumVoices_)
                 if (d.active && d.lane == 4) d.choking = true;
@@ -314,7 +367,11 @@ public:
         int velIdx = (d.vel >= 0.62f) ? 1 : 0;
         int rrIdx = (++drumRR_[static_cast<size_t>(lane)]) & 1;
 
-        d.sample = &lib_->drumKits[static_cast<size_t>(kitIdx)][static_cast<size_t>(lane)][static_cast<size_t>(velIdx)][static_cast<size_t>(rrIdx)];
+        d.kitRef = SharedStudioLibrary::get().getDrumKit(kitIdx);
+        d.sample = d.kitRef
+            ? &d.kitRef->lanes[static_cast<size_t>(lane)][static_cast<size_t>(velIdx)][static_cast<size_t>(rrIdx)]
+            : nullptr;
+
         float pitchJitter = 1.0f + randSigned() * 0.010f;
         d.sampleInc = (d.sample && d.sample->valid()) ? ((d.sample->sampleRate / sr_) * pitchJitter) : 1.0;
 
@@ -357,8 +414,10 @@ public:
 
         fx_.updateFilters(fp);
 
-        // Adapt guitar amp cutoff cleanly per guitar preset
-        float gtrCut = (p.guitarPreset == 1) ? 2800.0f : ((p.guitarPreset == 0 || p.guitarPreset == 3) ? 6200.0f : 4200.0f);
+        // Guitar Amp/Cab cutoff per preset (bright crisp funk vs warm jazz hollowbody)
+        float gtrCut = (p.guitarPreset == 1) ? 2800.0f
+                     : ((p.guitarPreset == 7) ? 6800.0f
+                     : ((p.guitarPreset == 0 || p.guitarPreset == 3) ? 6200.0f : 4200.0f));
         gtrCabLp_.setCutoffFrequency(gtrCut);
 
         const bool atmosWant = !p.muteAtmos && (!p.atmosFollowPlay || p.isTransportPlaying);
@@ -374,7 +433,7 @@ public:
             for (int i = 0; i < n; ++i) {
                 const int idx = offset + i;
 
-                // 1. Melodic Bus (HD Multi-Velocity Keys + Amp-Shaped Real Guitar)
+                // 1. Melodic Bus
                 float melL = 0.0f, melR = 0.0f;
                 if (!p.muteKeys && p.keysVol > 0.005f) {
                     float kL = 0.0f, kR = 0.0f;
@@ -388,10 +447,8 @@ public:
                 if (!p.muteGuitar && p.guitarVol > 0.005f) {
                     float gL = 0.0f, gR = 0.0f;
                     renderGuitarSample(gL, gR);
-                    // Warm Studio Amp/Cabinet Shaping (removes harsh DI fizz!)
                     gL = gtrCabLp_.processSample(0, gtrCabHp_.processSample(0, gL));
                     gR = gtrCabLp_.processSample(1, gtrCabHp_.processSample(1, gR));
-                    // Subtle warm tube even-harmonic body on electric guitar presets
                     if (p.guitarPreset != 0 && p.guitarPreset != 3) {
                         gL = std::tanh(gL * 1.25f) * 0.90f;
                         gR = std::tanh(gR * 1.25f) * 0.90f;
@@ -400,7 +457,6 @@ public:
                     melR += gR * p.guitarVol * 0.36f;
                 }
 
-                // Tremolo + BBD Stereo Chorus on melodic bus
                 fx_.processMelodicPre(melL, melR, fp);
 
                 // 2. Real 48kHz 2-Slot Stereo Ambience
@@ -414,18 +470,22 @@ public:
                 float duckedAtL = atL * (0.45f + 0.55f * duckEnv);
                 float duckedAtR = atR * (0.45f + 0.55f * duckEnv);
 
-                // 4. Tape Wow & Flutter (Melodic bus only — keeps drums punchy & ambiences pure!)
+                // 4. Tape Wow & Flutter
                 float wowedL = 0.0f, wowedR = 0.0f;
                 fx_.processWow(duckedMelL, duckedMelR, p.fxWow, wowedL, wowedR);
 
-                // 5. Real Studio Upright / Electric P-Bass (tight mono sub foundation!)
-                float bassS = (!p.muteBass && p.bassVol > 0.005f) ? (renderBassSample() * p.bassVol * 0.44f) : 0.0f;
+                // 5. Multi-Genre Studio Bass (Upright / P-Bass / Slap / 808 Glide / Reese / Afro Log-Drum)
+                float bassL = 0.0f, bassR = 0.0f;
+                if (!p.muteBass && p.bassVol > 0.005f) {
+                    renderBassSample(bassL, bassR);
+                    bassL *= p.bassVol * 0.44f;
+                    bassR *= p.bassVol * 0.44f;
+                }
 
-                // 6. 4-Kit Studio Drums + Drum Bus Glue Compressor!
+                // 6. 8-Kit Studio Drums + Drum Bus Glue Compressor
                 float drL = 0.0f, drR = 0.0f;
                 if (!p.muteDrums && p.drumsVol > 0.005f) {
                     renderDrumsSample(drL, drR);
-                    // Soft-knee Drum Bus Glue Compressor (12ms attack lets transients snap, 80ms release glues kit!)
                     float det = std::max(std::abs(drL), std::abs(drR));
                     float coeff = (det > drumCompEnv_) ? (85.0f * invSr_) : (12.5f * invSr_);
                     drumCompEnv_ += (det - drumCompEnv_) * coeff;
@@ -434,12 +494,12 @@ public:
                         float over = drumCompEnv_ - 0.35f;
                         compGain = (0.35f + over * 0.42f) / drumCompEnv_;
                     }
-                    float dg = p.drumsVol * 0.62f * compGain * 1.12f; // subtle makeup gain for punch!
+                    float dg = p.drumsVol * 0.62f * compGain * 1.12f;
                     drL *= dg;
                     drR *= dg;
                 }
 
-                // 7. SP-404 Crush & Gentle Analog Tape Drive
+                // 7. SP-404 Crush & Analog Tape Drive
                 float procL = wowedL + drL;
                 float procR = wowedR + drR;
                 fx_.processCrushAndDrive(procL, procR, p.fxCrush, p.fxDrive);
@@ -452,11 +512,10 @@ public:
                 revL[i] = (wowedL + drL * 0.16f) * p.fxSpace * 0.56f;
                 revR[i] = (wowedR + drR * 0.16f) * p.fxSpace * 0.56f;
 
-                outL[idx] = procL + bassS + duckedAtL + delWetL;
-                if (numCh >= 2) outR[idx] = procR + bassS + duckedAtR + delWetR;
+                outL[idx] = procL + bassL + duckedAtL + delWetL;
+                if (numCh >= 2) outR[idx] = procR + bassR + duckedAtR + delWetR;
             }
 
-            // 9. Lush Dattorro Plate Reverb + Master SVF + Transparent Studio Peak Guard
             fx_.processReverbChunk(revL, revR, n, p.fxSpace);
 
             for (int i = 0; i < n; ++i) {
@@ -480,6 +539,7 @@ private:
         float freq = 261.63f, vel = 0.7f, age = 0.0f, dur = 1.0f, pan = 0.0f;
         float phase1 = 0.0f, phase2 = 0.0f;
         float fltL = 0.0f, fltR = 0.0f;
+        SampleBankPtr bankRef;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
     };
@@ -489,6 +549,7 @@ private:
         int preset = 0, midi = 60;
         float vel = 0.7f, age = 0.0f, dur = 0.8f, tremPhase = 0.0f, pan = 0.15f;
         float fltL = 0.0f, fltR = 0.0f;
+        SampleBankPtr bankRef;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
     };
@@ -496,8 +557,9 @@ private:
     struct BassVoice {
         bool active = false;
         int preset = 0, midi = 41;
-        float curFreq = 82.4f, targetFreq = 82.4f, vel = 0.8f, phase = 0.0f;
-        float age = 0.0f, dur = 1.0f, flt = 0.0f;
+        float curFreq = 82.4f, targetFreq = 82.4f, vel = 0.8f, phase = 0.0f, phase2 = 0.0f;
+        float age = 0.0f, dur = 1.0f, flt = 0.0f, fltR = 0.0f;
+        SampleBankPtr bankRef;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
     };
@@ -506,6 +568,7 @@ private:
         bool active = false, choking = false;
         int lane = 0;
         float vel = 0.8f, age = 0.0f, pan = 0.0f, chokeGain = 1.0f;
+        DrumKitPtr kitRef;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
     };
@@ -517,7 +580,6 @@ private:
     std::array<int, kNumDrumLanes> drumRR_{};
     float drumCompEnv_ = 0.0f;
 
-    const SharedStudioLibrary* lib_ = nullptr;
     TapeFxChain fx_;
     juce::dsp::StateVariableTPTFilter<float> gtrCabLp_, gtrCabHp_;
 
@@ -526,19 +588,59 @@ private:
     BassVoice bassVoice_{};
     std::array<DrumVoice, 24> drumVoices_{};
 
+    static std::string keysBankNameForPreset(int preset) {
+        switch (preset) {
+            case 0: case 1:          return "rhodes";
+            case 2:                  return "wurli";
+            case 3: case 6: case 17: return "piano";
+            case 4:                  return "pianet";
+            case 5:                  return "organ";
+            case 7: case 16:         return "strings";
+            case 8: case 15:         return "synth";
+            case 9:                  return "lyre";
+            case 10:                 return "harp";
+            case 11: case 12: case 13: return "kalimba";
+            case 14:                 return "cp80";
+            default:                 return "rhodes";
+        }
+    }
+
+    static std::string guitarBankNameForPreset(int preset) {
+        if (preset == 0 || preset == 3) return "acoustic";
+        if (preset == 2 || preset == 7) return "funk";
+        return "electric";
+    }
+
+    static std::string bassBankNameForPreset(int preset) {
+        switch (preset) {
+            case 0: case 3: return "upright";
+            case 1: case 5: return "electric";
+            case 4:         return "meatbass";
+            case 6:         return "slap";
+            case 7:         return "sub808";
+            default:        return {}; // 2=Sub Sine, 8=Reese Synth, 9=Afro FM Log-Drum
+        }
+    }
+
     static int selectDrumKitForStyle(int drumStyle) {
         switch (drumStyle) {
             case DSTYLE_BOSSA:
             case DSTYLE_MEDIEVAL:
-            case DSTYLE_SLEEPY:    return 0; // bossa (Swirly cajon, brushes, bongos, crossstick)
+            case DSTYLE_SLEEPY:         return 0; // bossa
             case DSTYLE_DILLA:
             case DSTYLE_FOLEY:
-            case DSTYLE_HALFTIME:  return 1; // lofi (Virtuosity real Lo-Fi Mic studio kit)
+            case DSTYLE_HALFTIME:
+            case DSTYLE_NEOSOUL_POCKET: return 1; // lofi
             case DSTYLE_BOOMBAP:
-            case DSTYLE_DUB:       return 2; // rusty (Big Rusty vintage dusty boom-bap kit)
-            case DSTYLE_CITYPOP:
-            case DSTYLE_LOFIHOUSE:
-            default:               return 3; // studio (Virtuosity crisp close/OH punchy kit)
+            case DSTYLE_DUB:            return 2; // rusty
+            case DSTYLE_CITYPOP:        return 3; // studio
+            case DSTYLE_AFRO_HOUSE:
+            case DSTYLE_LOFIHOUSE:      return 4; // house909
+            case DSTYLE_SYNTHWAVE_80S:  return 5; // synth80s
+            case DSTYLE_UKG_2STEP:
+            case DSTYLE_LIQUID_DNB:     return 6; // dnb_ukg
+            case DSTYLE_MELODIC_TRAP:   return 7; // trap808
+            default:                    return 1;
         }
     }
 
@@ -581,7 +683,7 @@ private:
         for (auto& v : keysVoices_) {
             if (!v.active) continue;
             v.age += invSr_;
-            if (v.age > v.dur + 0.6f) v.active = false;
+            if (v.age > v.dur + 0.7f) v.active = false;
         }
     }
 
@@ -590,67 +692,86 @@ private:
             if (!v.active) continue;
             v.age += invSr_;
             int p = v.preset;
-            float relDur = (p == 6 || p == 7 || p == 8) ? 0.75f : 0.42f;
+            bool isPad = (p == 6 || p == 7 || p == 8 || p == 15 || p == 16);
+            float relDur = isPad ? 0.85f : 0.42f;
             if (v.age > v.dur + relDur) { v.active = false; continue; }
 
             float sL = 0.0f, sR = 0.0f;
             float env = 1.0f;
 
             if (v.sample && v.sample->valid()) {
-                if (v.samplePos + 2.0 >= static_cast<double>(v.sample->L.size())) { v.active = false; continue; }
-                readLinearSample(*v.sample, v.samplePos, sL, sR);
-                v.samplePos += v.sampleInc;
+                if (v.samplePos + 2.0 >= static_cast<double>(v.sample->L.size())) {
+                    if (!isPad) { v.active = false; continue; }
+                } else {
+                    readLinearSample(*v.sample, v.samplePos, sL, sR);
+                    v.samplePos += v.sampleInc;
+                }
 
-                // Velocity-sensitive tone shaping (soft notes = velvet warm, hard notes = clear bell/bark!)
                 float velBright = 0.22f + v.vel * 0.52f;
-                if (p == 1) { // DX7 City Pop FM shimmer
+                if (p == 1) { // DX7 City Pop FM bell
                     v.phase1 += v.freq * 3.0f * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
                     float bell = std::sin(kTwoPi * v.phase1) * 0.12f * std::exp(-v.age * 7.5f);
                     sL += bell; sR += bell;
-                } else if (p == 3 || p == 12) { // Una Corda Felt Piano / Felt Kalimba
+                } else if (p == 3 || p == 12) { // Felt Piano / Felt Kalimba
                     float a = 0.16f + v.vel * 0.24f;
                     v.fltL += a * (sL - v.fltL);
                     v.fltR += a * (sR - v.fltR);
                     sL = v.fltL * 1.15f; sR = v.fltR * 1.15f;
-                } else if (p == 6) { // Mello Tape Pad (slow velvet swell)
-                    v.fltL += 0.12f * (sL - v.fltL);
-                    v.fltR += 0.12f * (sR - v.fltR);
+                } else if (p == 6 || p == 16) { // Mello Tape Pad / Liquid Atmospheric Pad
+                    v.fltL += 0.14f * (sL - v.fltL);
+                    v.fltR += 0.14f * (sR - v.fltR);
                     sL = v.fltL * 1.15f; sR = v.fltR * 1.15f;
-                } else if (p == 0 || p == 2 || p == 4) { // Rhodes / Wurli / Pianet velocity warmth
+                } else if (p == 15) { // 80s Analog Brass Pad (sample + lush detuned PolyBLEP brass layer!)
+                    float dt1 = v.freq * invSr_;
+                    float dt2 = v.freq * 1.004f * invSr_;
+                    v.phase1 += dt1; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
+                    v.phase2 += dt2; if (v.phase2 >= 1.0f) v.phase2 -= 1.0f;
+                    float b1 = (2.0f * v.phase1 - 1.0f) - polyBlep(v.phase1, dt1);
+                    float b2 = (2.0f * v.phase2 - 1.0f) - polyBlep(v.phase2, dt2);
+                    float cut = 0.05f + 0.18f * std::min(1.0f, v.age * 4.5f) * std::exp(-v.age * 1.2f);
+                    v.fltL += cut * ((b1 * 0.6f + b2 * 0.4f) * 0.42f - v.fltL);
+                    v.fltR += cut * ((b1 * 0.4f + b2 * 0.6f) * 0.42f - v.fltR);
+                    sL = sL * 0.55f + v.fltL * 0.95f;
+                    sR = sR * 0.55f + v.fltR * 0.95f;
+                } else if (p == 17) { // Dark Trap Bell Piano
+                    v.phase1 += v.freq * 2.0f * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
+                    float bell = std::sin(kTwoPi * v.phase1) * 0.14f * std::exp(-v.age * 6.0f);
+                    sL = sL * 0.88f + bell; sR = sR * 0.88f + bell;
+                } else if (p == 0 || p == 2 || p == 4) { // Rhodes / Wurli / Pianet
                     v.fltL += velBright * (sL - v.fltL);
                     v.fltR += velBright * (sR - v.fltR);
                     sL = v.fltL; sR = v.fltR;
-                } else if (p == 13) { // Music Box shimmer
+                } else if (p == 13) { // Music Box
                     v.phase1 += v.freq * 4.0f * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
                     float chime = std::sin(kTwoPi * v.phase1) * 0.09f * std::exp(-v.age * 8.0f);
                     sL = sL * 0.85f + chime; sR = sR * 0.85f + chime;
                 }
 
-                float atk = (p == 6) ? 0.28f : 0.004f;
-                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * (p == 6 ? 3.5f : 8.0f));
+                float atk = (p == 6 || p == 7 || p == 16) ? 0.24f : ((p == 15) ? 0.08f : 0.004f);
+                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * (isPad ? 3.2f : 8.0f));
                 env = std::min(1.0f, v.age / atk) * rel;
-            } else if (p == 5) { // Dusty House / Dub Organ
+            } else if (p == 5) { // Gospel / Dub Organ fallback
                 v.phase1 += v.freq * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
                 float o = std::sin(kTwoPi * v.phase1) * 0.56f
                         + std::sin(kTwoPi * v.phase1 * 2.0f) * 0.24f
-                        + std::sin(kTwoPi * v.phase1 * 3.0f) * 0.08f;
+                        + std::sin(kTwoPi * v.phase1 * 3.0f) * 0.10f;
                 sL = sR = o;
                 env = (v.age < v.dur) ? std::min(1.0f, v.age / 0.012f) : std::exp(-(v.age - v.dur) * 14.0f);
-            } else { // Cloud Strings (7) & Warm Juno Polysynth (8) — PolyBLEP anti-aliased!
+            } else { // Lush PolyBLEP Strings / Juno / Brass / Pad fallback
                 float dt1 = v.freq * invSr_;
-                float dt2 = v.freq * (p == 7 ? 1.0042f : 1.0028f) * invSr_;
+                float dt2 = v.freq * (p == 7 || p == 16 ? 1.0045f : 1.0032f) * invSr_;
                 v.phase1 += dt1; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
                 v.phase2 += dt2; if (v.phase2 >= 1.0f) v.phase2 -= 1.0f;
                 float saw1 = (2.0f * v.phase1 - 1.0f) - polyBlep(v.phase1, dt1);
                 float saw2 = (2.0f * v.phase2 - 1.0f) - polyBlep(v.phase2, dt2);
                 float rawL = (saw1 * 0.62f + saw2 * 0.38f) * 0.45f;
                 float rawR = (saw1 * 0.38f + saw2 * 0.62f) * 0.45f;
-                float cut = (p == 8) ? (0.06f + 0.14f * std::exp(-v.age * 2.5f)) : 0.07f;
+                float cut = (p == 8 || p == 15) ? (0.06f + 0.15f * std::exp(-v.age * 2.2f)) : 0.075f;
                 v.fltL += cut * (rawL - v.fltL);
                 v.fltR += cut * (rawR - v.fltR);
                 sL = v.fltL * 1.35f; sR = v.fltR * 1.35f;
-                float atk = (p == 7) ? 0.38f : 0.032f;
-                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * 3.8f);
+                float atk = (p == 7 || p == 16) ? 0.34f : 0.032f;
+                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * 3.5f);
                 env = std::min(1.0f, v.age / atk) * rel;
             }
 
@@ -665,7 +786,7 @@ private:
         for (auto& v : guitarVoices_) {
             if (!v.active || !v.sample || !v.sample->valid()) continue;
             v.age += invSr_;
-            float maxD = (v.preset == 2 || v.preset == 6) ? std::min(v.dur, 0.38f) : (v.dur + 0.28f);
+            float maxD = (v.preset == 2 || v.preset == 6 || v.preset == 7) ? std::min(v.dur, 0.32f) : (v.dur + 0.28f);
             if (v.age > maxD + 0.18f || v.samplePos + 2.0 >= static_cast<double>(v.sample->L.size())) {
                 v.active = false;
                 continue;
@@ -675,19 +796,19 @@ private:
             readLinearSample(*v.sample, v.samplePos, sL, sR);
             v.samplePos += v.sampleInc;
 
-            float lpAlpha = (v.preset == 1) ? 0.22f : ((v.preset == 0) ? 0.36f : 0.44f);
+            float lpAlpha = (v.preset == 1) ? 0.22f : ((v.preset == 7) ? 0.65f : ((v.preset == 0) ? 0.36f : 0.44f));
             v.fltL += lpAlpha * (sL - v.fltL);
             v.fltR += lpAlpha * (sR - v.fltR);
             sL = v.fltL * 1.10f;
             sR = v.fltR * 1.10f;
 
-            if (v.preset == 5) { // Vintage Tremolo Guitar
+            if (v.preset == 5) {
                 v.tremPhase += 5.2f * invSr_; if (v.tremPhase >= 1.0f) v.tremPhase -= 1.0f;
                 float tr = 0.76f + 0.24f * std::sin(kTwoPi * v.tremPhase);
                 sL *= tr; sR *= tr;
             }
 
-            float rel = (v.age < maxD) ? 1.0f : std::exp(-(v.age - maxD) * 14.0f);
+            float rel = (v.age < maxD) ? 1.0f : std::exp(-(v.age - maxD) * 16.0f);
             float env = std::min(1.0f, v.age / 0.003f) * rel;
             float pL = 1.0f - std::max(0.0f, v.pan);
             float pR = 1.0f + std::min(0.0f, v.pan);
@@ -696,44 +817,76 @@ private:
         }
     }
 
-    float renderBassSample() {
+    void renderBassSample(float& outL, float& outR) {
         auto& b = bassVoice_;
-        if (!b.active) return 0.0f;
+        if (!b.active) { outL = outR = 0.0f; return; }
         b.age += invSr_;
-        if (b.age > b.dur + 0.18f) { b.active = false; return 0.0f; }
+        if (b.age > b.dur + 0.22f) { b.active = false; outL = outR = 0.0f; return; }
 
-        b.curFreq += (b.targetFreq - b.curFreq) * (44.0f * invSr_);
+        // Smooth Trap 808 / DnB Reese glide speed vs tight acoustic bass
+        float glideRate = (b.preset == 7 || b.preset == 8) ? 22.0f : 48.0f;
+        b.curFreq += (b.targetFreq - b.curFreq) * (glideRate * invSr_);
         float dt = b.curFreq * invSr_;
         b.phase += dt; if (b.phase >= 1.0f) b.phase -= 1.0f;
 
-        float s = 0.0f;
-        if (b.sample && b.sample->valid() && b.samplePos + 2.0 < static_cast<double>(b.sample->L.size())) {
-            float sL = 0.0f, sR = 0.0f;
-            readLinearSample(*b.sample, b.samplePos, sL, sR);
-            b.samplePos += b.sampleInc;
-            float mono = 0.5f * (sL + sR);
+        float sL = 0.0f, sR = 0.0f;
+
+        if (b.preset == 8) { // Liquid DnB Lush Detuned Stereo Reese Bass + Mono Sub!
+            float dt2 = b.curFreq * 1.007f * invSr_;
+            b.phase2 += dt2; if (b.phase2 >= 1.0f) b.phase2 -= 1.0f;
+            float saw1 = (2.0f * b.phase - 1.0f) - polyBlep(b.phase, dt);
+            float saw2 = (2.0f * b.phase2 - 1.0f) - polyBlep(b.phase2, dt2);
             float sub = std::sin(kTwoPi * b.phase);
-            if (b.preset == 1) { // Flatwound P-Bass
+            float cut = 0.055f + 0.06f * std::exp(-b.age * 3.0f);
+            b.flt  += cut * ((saw1 * 0.65f + saw2 * 0.35f) - b.flt);
+            b.fltR += cut * ((saw1 * 0.35f + saw2 * 0.65f) - b.fltR);
+            sL = b.flt * 0.68f + sub * 0.56f;
+            sR = b.fltR * 0.68f + sub * 0.56f;
+        } else if (b.preset == 9) { // Authentic Afro House / Amapiano FM Log-Drum Bass!
+            float pitchEnv = 1.0f + 1.35f * std::exp(-b.age * 38.0f);
+            float fmMod = std::sin(kTwoPi * b.phase * 2.0f) * 1.8f * std::exp(-b.age * 24.0f);
+            float logBody = std::sin(kTwoPi * (b.phase * pitchEnv) + fmMod) * std::exp(-b.age * 4.2f);
+            float sub = std::sin(kTwoPi * b.phase) * 0.62f;
+            float m = std::tanh((logBody * 0.72f + sub) * 1.15f);
+            sL = sR = m;
+        } else if (b.sample && b.sample->valid() && b.samplePos + 2.0 < static_cast<double>(b.sample->L.size())) {
+            float l = 0.0f, r = 0.0f;
+            readLinearSample(*b.sample, b.samplePos, l, r);
+            // For 808 Glide (7), modulate sample playback rate with smooth portamento glide!
+            double glideMul = (b.preset == 7 && b.targetFreq > 1.0f) ? static_cast<double>(b.curFreq / b.targetFreq) : 1.0;
+            b.samplePos += b.sampleInc * glideMul;
+            float mono = 0.5f * (l + r);
+            float sub = std::sin(kTwoPi * b.phase);
+            if (b.preset == 7) { // Deep 808 Sub Glide (clean sample punch + pure harmonic sub!)
+                sL = sR = std::tanh((mono * 0.78f + sub * 0.32f) * 1.18f);
+            } else if (b.preset == 6) { // Nu-Disco Slap Funk Bass (crisp attack!)
+                sL = sR = mono * 0.92f + sub * 0.18f;
+            } else if (b.preset == 1) { // Flatwound P-Bass
                 b.flt += 0.16f * (mono - b.flt);
-                s = b.flt * 0.80f + sub * 0.28f;
+                sL = sR = b.flt * 0.80f + sub * 0.28f;
+            } else if (b.preset == 4) { // Analog Moog / Meatbass
+                b.flt += 0.14f * (mono - b.flt);
+                sL = sR = b.flt * 0.86f + sub * 0.24f;
             } else if (b.preset == 5) { // City Pop Electric Bass
-                s = mono * 0.88f + sub * 0.18f;
-            } else { // Acoustic Upright / Sneaky Late-Night Upright
+                sL = sR = mono * 0.88f + sub * 0.18f;
+            } else { // Upright / Sneaky Upright
                 b.flt += 0.26f * (mono - b.flt);
-                s = b.flt * 0.96f + sub * 0.16f;
+                sL = sR = b.flt * 0.96f + sub * 0.16f;
             }
-        } else if (b.preset == 2) { // Warm Sub Sine / Dub
-            s = std::sin(kTwoPi * b.phase) * 0.88f + std::sin(kTwoPi * b.phase * 2.0f) * 0.09f;
-        } else { // Analog Moog/Juno Bass
+        } else if (b.preset == 2 || b.preset == 7) { // Warm Sub Sine / Dub / 808 fallback
+            float m = std::sin(kTwoPi * b.phase) * 0.88f + std::sin(kTwoPi * b.phase * 2.0f) * 0.10f;
+            sL = sR = m;
+        } else { // Analog Moog/Juno fallback
             float saw = (2.0f * b.phase - 1.0f) - polyBlep(b.phase, dt);
             float cut = 0.04f + 0.12f * std::exp(-b.age * 7.0f);
             b.flt += cut * (saw - b.flt);
-            s = b.flt * 1.35f;
+            sL = sR = b.flt * 1.35f;
         }
 
         float rel = (b.age < b.dur) ? 1.0f : std::exp(-(b.age - b.dur) * 16.0f);
-        float env = std::min(1.0f, b.age / 0.006f) * rel;
-        return s * env * b.vel;
+        float env = std::min(1.0f, b.age / 0.005f) * rel;
+        outL = sL * env * b.vel;
+        outR = sR * env * b.vel;
     }
 
     void renderDrumsSample(float& outL, float& outR) {

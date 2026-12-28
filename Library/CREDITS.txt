@@ -1,28 +1,47 @@
-TapeChord v3.0 Studio Sound Library — Sample Attributions & Licenses
-====================================================================
+TapeChord Studio v4.0 — Multi-Genre Sound Library Attributions & Licenses
+=========================================================================
 
-All audio samples are mastered at 48 kHz Stereo and sourced from open-licensed
-public domain (CC0 1.0) and attribution-permitted studio recordings:
+All 914 audio samples are mastered at 48 kHz Stereo and sourced from verified
+open-licensed Public Domain (CC0 1.0), MIT, and attribution-permitted studio
+recordings:
 
-- Versilian Studios & Karoryfer Samples (CC0 1.0 Public Domain):
-  * Osiris Piano (Una Corda / Felt Piano)
-  * Virtuosity Drums (KVRDC'21 Winner — Studio & Lo-Fi Mic Drum Kits)
-  * Swirly Drums (Bossa Brushes, Cajon Kick, Bongos, Djembe, Darbouka)
-  * Big Rusty Drums (Vintage Dusty Boom-Bap Kit)
-  * ShinyGuitar (Studio Acoustic & Clean Electric Guitars)
-  * SneakyBass (Late-Night Pizzicato Double Bass)
-  * Black & Blue Basses (Studio Electric Bass Guitar)
-  * Body Percussion (Finger Snaps, Handclaps, Fingerclaps)
-  * VCSL (Kenyan Kalimba, Acoustic Folk Harp, Percussion)
-
+KEYS & ORCHESTRAL / SYNTH BANKS:
 - Jeff Learman (jRhodes3d — CC0 for musical use / CC-BY):
   * 1977 Fender Rhodes Mark I Stage 73 multi-velocity recordings
+- Greg Sullivan (http://www.sullivang.net/) & kinwie (CC-BY-3.0 / Attribution):
+  * Wurlitzer EP200 Electric Piano, Hohner Pianet T, Yamaha CP80 Electric Grand
+- Versilian Studios & Karoryfer Samples (CC0 1.0 Public Domain):
+  * Osiris Piano (Una Corda / Felt Piano)
+  * Karoryfer x Bigcat Cello performed by Kamila Borowiak (Studio Strings/Cello)
+  * Cithara Barbarica (10-string Medieval Lyre)
+  * Caveman Cosmonaut (1983 Unitra B-11 Vintage Transistor Organ)
+  * VCSL (Kenyan Kalimba, Acoustic Folk Harp)
+- FreePats Project (CC0 1.0 Public Domain):
+  * Sweep Pad & Analog Synth Strings 2
 
-- Greg Sullivan & kinwie (E-Pianos — used with attribution):
-  * Wurlitzer EP200 Electric Piano multi-velocity recordings
-  * Hohner Pianet T multi-velocity recordings
+GUITARS & BASSES:
+- Karoryfer Samples (CC0 1.0 Public Domain):
+  * ShinyGuitar (Studio Acoustic & Clean Electric Guitars)
+  * Black & Green Guitars (Green Gretsch Anniversary — Clean/Funk Electric Guitar)
+  * SneakyBass (Late-Night Pizzicato Double Bass)
+  * Black & Blue Basses (Studio Electric P-Bass)
+  * GrowlyBass (Squier Jazz Bass Roundwounds — Slap/Funk Bass)
+  * MeatBass (1958 Otto Rubner Massive Low-End Bass)
+- Antigravity Audio (CC0 1.0):
+  * Analog-modeled bridged-T TR-808 tuned Sub Bass bank
 
+8 STUDIO DRUM KITS & PERCUSSION:
+- Versilian Studios & Karoryfer Samples (CC0 1.0 Public Domain):
+  * Virtuosity Drums (KVRDC'21 Winner — Studio, Lo-Fi Mic & Perc Kits)
+  * Swirly Drums (Bossa Brushes, Cajon Kick, Bongos, Djembe, Darbouka, Ride)
+  * Big Rusty Drums (Vintage Dusty Boom-Bap Kit)
+  * The Hat With The Phat (Tight & Open Hi-Hats)
+  * Body Percussion (Finger Snaps, Handclaps, Fingerclaps)
+- TidalCycles Dirt-Samples & Oramics Sampled (CC0 / MIT / Public Domain):
+  * Hardware TR-909, LinnDrum LM-2, TR-808, and Classic Jungle/Breakbeat Hits
+
+REAL STEREO FIELD-RECORDED AMBIENCES:
 - Freesound CC0 Field Recordings & danigb/sample-pi (CC0 1.0):
   * Ocean Coast Waves, Soft Rural Rain, Mountain River Stream, Forest Birds,
     Cozy Coffee Shop, Fireplace Campfire, Night Crickets, Gentle Breeze Wind,
-    Vinyl Crackle & Hiss, Shaker & Foley textures.
+    Vinyl Crackle & Hiss.

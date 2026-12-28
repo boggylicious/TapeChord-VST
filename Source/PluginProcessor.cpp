@@ -20,7 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TapeChordAudioProcessor::cre
     params.push_back(std::make_unique<juce::AudioParameterChoice>("scale", "Scale", makeChoices(kScaleNames), SCALE_BOSSA_MAJ));
     params.push_back(std::make_unique<juce::AudioParameterChoice>("bars", "Bars", juce::StringArray{ "4 Bars", "8 Bars", "16 Bars" }, 1));
 
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("bpm", "Internal BPM", juce::NormalisableRange<float>(56.f, 126.f, 1.f), 84.f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("bpm", "Internal BPM", juce::NormalisableRange<float>(56.f, 180.f, 1.f), 84.f));
     params.push_back(std::make_unique<juce::AudioParameterBool>("freePlay", "Audition Play", false));
     params.push_back(std::make_unique<juce::AudioParameterBool>("midiOut", "Live MIDI Out", true));
 
@@ -234,6 +234,8 @@ void TapeChordAudioProcessor::applyBeatKit(int kitIndex, bool notifyHost) {
     setParam("fxDelay", k.delay);
     setParam("fxDuck", k.duck);
 
+    currentBpm_.store(static_cast<double>(k.bpm));
+    synth_.preloadBanks(k.keysPreset, k.guitarPreset, k.bassPreset, k.drumStyle);
     generateAll(false);
 }
 
