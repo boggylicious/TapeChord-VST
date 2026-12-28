@@ -1,4 +1,4 @@
-name: Build TapeChord macOS Plugin (VST3 + AU + Standalone)
+name: Build TapeChord Studio Suite (macOS Universal VST3 + AU + FX + Library)
 
 on:
   push:
@@ -24,39 +24,54 @@ jobs:
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
 
-      - name: Build VST3, AU, and Standalone
+      - name: Build TapeChord (VST3/AU/App) & TapeChord FX (VST3/AU)
         run: |
           cmake --build build --config Release \
-            --target TapeChord_VST3 TapeChord_AU TapeChord_Standalone \
+            --target TapeChord_VST3 TapeChord_AU TapeChord_Standalone TapeChordFX_VST3 TapeChordFX_AU \
             -j $(sysctl -n hw.ncpu)
 
-      - name: Verify Universal Binaries, Ad-Hoc Sign & Run Apple auval
+      - name: Verify Universal Binaries, Ad-Hoc Sign & Run Apple auval (Both Plugins!)
         run: |
-          ART="build/TapeChord_artefacts/Release"
-          mkdir -p dist/TapeChord-macOS-Universal
-          cp -R "$ART/VST3/TapeChord.vst3" dist/TapeChord-macOS-Universal/
-          cp -R "$ART/AU/TapeChord.component" dist/TapeChord-macOS-Universal/
-          cp -R "$ART/Standalone/TapeChord.app" dist/TapeChord-macOS-Universal/
-          cp INSTALL_PREBUILT_MAC.command dist/TapeChord-macOS-Universal/
-          chmod +x dist/TapeChord-macOS-Universal/INSTALL_PREBUILT_MAC.command
+          ART_INST="build/TapeChord_artefacts/Release"
+          ART_FX="build/TapeChordFX_artefacts/Release"
+          DIST="dist/TapeChord-macOS-Universal"
+          mkdir -p "$DIST"
 
-          # Ad-hoc sign bundles
-          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.vst3
-          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.component
-          codesign --force --deep --sign - dist/TapeChord-macOS-Universal/TapeChord.app
+          cp -R "$ART_INST/VST3/TapeChord.vst3" "$DIST/"
+          cp -R "$ART_INST/AU/TapeChord.component" "$DIST/"
+          cp -R "$ART_INST/Standalone/TapeChord.app" "$DIST/"
+          cp -R "$ART_FX/VST3/TapeChord FX.vst3" "$DIST/"
+          cp -R "$ART_FX/AU/TapeChord FX.component" "$DIST/"
+          cp -R "Library" "$DIST/Library"
+          cp INSTALL_PREBUILT_MAC.command "$DIST/"
+          chmod +x "$DIST/INSTALL_PREBUILT_MAC.command"
 
-          # Install AU temporarily on runner and run official Apple auval validation!
+          # Ad-hoc sign all bundles
+          for b in "TapeChord.vst3" "TapeChord.component" "TapeChord.app" "TapeChord FX.vst3" "TapeChord FX.component"; do
+            codesign --force --deep --sign - "$DIST/$b"
+          done
+
+          # Install HD Library + AU plugins temporarily on runner and run official Apple auval on BOTH!
+          mkdir -p "$HOME/Library/Application Support/Antigravity Audio/TapeChord"
+          cp -R "$DIST/Library" "$HOME/Library/Application Support/Antigravity Audio/TapeChord/"
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          rm -rf "$HOME/Library/Audio/Plug-Ins/Components/TapeChord.component"
-          cp -R dist/TapeChord-macOS-Universal/TapeChord.component "$HOME/Library/Audio/Plug-Ins/Components/"
+          rm -rf "$HOME/Library/Audio/Plug-Ins/Components/TapeChord.component" "$HOME/Library/Audio/Plug-Ins/Components/TapeChord FX.component"
+          cp -R "$DIST/TapeChord.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          cp -R "$DIST/TapeChord FX.component" "$HOME/Library/Audio/Plug-Ins/Components/"
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 2
+
+          echo "=== Validating TapeChord Instrument (aumu TpCh AgAu) ==="
           auval -v aumu TpCh AgAu
 
+          echo "=== Validating TapeChord FX (aufx TcFx AgAu) ==="
+          auval -v aufx TcFx AgAu
+
           echo "=== Architectures ==="
-          lipo -info dist/TapeChord-macOS-Universal/TapeChord.vst3/Contents/MacOS/TapeChord
-          lipo -info dist/TapeChord-macOS-Universal/TapeChord.component/Contents/MacOS/TapeChord
-          lipo -info dist/TapeChord-macOS-Universal/TapeChord.app/Contents/MacOS/TapeChord
+          lipo -info "$DIST/TapeChord.vst3/Contents/MacOS/TapeChord"
+          lipo -info "$DIST/TapeChord.component/Contents/MacOS/TapeChord"
+          lipo -info "$DIST/TapeChord FX.vst3/Contents/MacOS/TapeChord FX"
+          lipo -info "$DIST/TapeChord FX.component/Contents/MacOS/TapeChord FX"
 
           (cd dist && ditto -c -k --sequesterRsrc --keepParent TapeChord-macOS-Universal TapeChord-macOS-Universal.zip)
           ls -lh dist/TapeChord-macOS-Universal.zip
@@ -68,11 +83,11 @@ jobs:
           path: dist/TapeChord-macOS-Universal.zip
           retention-days: 90
 
-      - name: Publish GitHub Release (latest macOS build)
+      - name: Publish GitHub Release (latest macOS Studio Suite)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v2.0.${{ github.run_number }}"
+          TAG="v3.0.${{ github.run_number }}"
           gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
-            --title "TapeChord $TAG (Real CC0 Samples + Zero-Distortion DSP + Crisp 2K UI)" \
-            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), verified with Apple auval. Includes 46 embedded CC0 real studio & nature field recordings (Ocean, Rain, River, Forest, Fire, Cafe, Night, Wind, Vinyl, 1977 Rhodes, Steinway Piano, Guitar, Upright Bass, Kalimba, Harp, 13 Studio Drums/Foley), clean zero-distortion headroom, and crisp vector-scaled 2K UI (90%-150% Zoom). Unzip and double-click INSTALL_PREBUILT_MAC.command."
+            --title "TapeChord Studio $TAG (TapeChord + TapeChord FX + 480 HD 48kHz Studio Samples)" \
+            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), BOTH TapeChord Instrument and TapeChord FX Audio Effect verified with Apple auval! Includes 480 HD 48kHz multi-velocity studio samples (Rhodes MkI, Wurlitzer EP200, Pianet T, Una Corda Felt Piano, Studio Acoustic & Electric Guitars, Sneaky Upright & P-Bass, 4 genre Drum Kits, 9 Stereo Ambiences), Dattorro Studio Plate Reverb, Zero-Clash Harmony Engine, 24-bit WAV + MIDI Drag & Drop, clean 2K UI, and 2-second Mac installer."

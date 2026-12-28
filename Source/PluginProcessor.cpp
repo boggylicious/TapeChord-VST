@@ -344,7 +344,17 @@ juce::File TapeChordAudioProcessor::exportMidiForDrag(tapechord::ExportTarget ta
     auto cfg = readPatternConfig();
     int kIdx = std::clamp(currentKitIndex_.load(), 0, tapechord::kNumKits - 1);
     return tapechord::MidiExporter::writeTempMidiFile(
-        *snap, cfg, currentBpm_.load(), tapechord::kBeatKits[kIdx].id, target);
+        *snap, cfg, currentBpm_.load(), tapechord::kBeatKits[static_cast<size_t>(kIdx)].id, target);
+}
+
+juce::File TapeChordAudioProcessor::exportAudioForDrag(tapechord::AudioExportTarget target) {
+    auto snap = getPatternSnapshot();
+    auto cfg = readPatternConfig();
+    double bpm = currentBpm_.load();
+    auto sp = readSynthParams(bpm, true);
+    int kIdx = std::clamp(currentKitIndex_.load(), 0, tapechord::kNumKits - 1);
+    return tapechord::AudioExporter::renderTempWavLoop(
+        *snap, cfg, sp, sampleRate_, tapechord::kBeatKits[static_cast<size_t>(kIdx)].id, target);
 }
 
 void TapeChordAudioProcessor::scheduleStepEvents(

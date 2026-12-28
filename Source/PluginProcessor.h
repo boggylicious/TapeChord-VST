@@ -4,6 +4,7 @@
 #include "Theory/MusicData.h"
 #include "Theory/PatternGenerator.h"
 #include "Midi/MidiExporter.h"
+#include "Midi/AudioExporter.h"
 #include "DSP/LoFiSynthEngine.h"
 #include <atomic>
 #include <memory>
@@ -50,6 +51,7 @@ public:
     void auditionDrum(int lane);
 
     juce::File exportMidiForDrag(tapechord::ExportTarget target);
+    juce::File exportAudioForDrag(tapechord::AudioExportTarget target);
 
     std::shared_ptr<const tapechord::FullPattern> getPatternSnapshot() const;
     int getCurrentPlayBar() const { return currentBar_.load(); }

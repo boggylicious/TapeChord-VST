@@ -1,0 +1,28 @@
+TapeChord v3.0 Studio Sound Library — Sample Attributions & Licenses
+====================================================================
+
+All audio samples are mastered at 48 kHz Stereo and sourced from open-licensed
+public domain (CC0 1.0) and attribution-permitted studio recordings:
+
+- Versilian Studios & Karoryfer Samples (CC0 1.0 Public Domain):
+  * Osiris Piano (Una Corda / Felt Piano)
+  * Virtuosity Drums (KVRDC'21 Winner — Studio & Lo-Fi Mic Drum Kits)
+  * Swirly Drums (Bossa Brushes, Cajon Kick, Bongos, Djembe, Darbouka)
+  * Big Rusty Drums (Vintage Dusty Boom-Bap Kit)
+  * ShinyGuitar (Studio Acoustic & Clean Electric Guitars)
+  * SneakyBass (Late-Night Pizzicato Double Bass)
+  * Black & Blue Basses (Studio Electric Bass Guitar)
+  * Body Percussion (Finger Snaps, Handclaps, Fingerclaps)
+  * VCSL (Kenyan Kalimba, Acoustic Folk Harp, Percussion)
+
+- Jeff Learman (jRhodes3d — CC0 for musical use / CC-BY):
+  * 1977 Fender Rhodes Mark I Stage 73 multi-velocity recordings
+
+- Greg Sullivan & kinwie (E-Pianos — used with attribution):
+  * Wurlitzer EP200 Electric Piano multi-velocity recordings
+  * Hohner Pianet T multi-velocity recordings
+
+- Freesound CC0 Field Recordings & danigb/sample-pi (CC0 1.0):
+  * Ocean Coast Waves, Soft Rural Rain, Mountain River Stream, Forest Birds,
+    Cozy Coffee Shop, Fireplace Campfire, Night Crickets, Gentle Breeze Wind,
+    Vinyl Crackle & Hiss, Shaker & Foley textures.

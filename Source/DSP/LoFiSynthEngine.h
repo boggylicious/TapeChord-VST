@@ -1,8 +1,9 @@
 #pragma once
 
 #include "../Theory/MusicData.h"
+#include "SampleLibrary.h"
+#include "TapeFxChain.h"
 #include "BinaryData.h"
-#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>
 #include <algorithm>
 #include <array>
@@ -14,12 +15,12 @@
 namespace tapechord {
 
 struct SynthParams {
-    float masterVol = 0.84f;
-    float keysVol = 0.74f, guitarVol = 0.72f, bassVol = 0.78f, drumsVol = 0.80f, atmosVol = 0.55f;
+    float masterVol = 0.88f;
+    float keysVol = 0.78f, guitarVol = 0.74f, bassVol = 0.80f, drumsVol = 0.84f, atmosVol = 0.52f;
     bool muteKeys = false, muteGuitar = false, muteBass = false, muteDrums = false, muteAtmos = false;
     int keysPreset = 0, guitarPreset = 0, bassPreset = 0, drumStyle = 0;
     int atmosSlotA = ATMOS_OCEAN, atmosSlotB = ATMOS_VINYL;
-    float atmosLevelA = 0.55f, atmosLevelB = 0.48f, atmosTone = 0.65f;
+    float atmosLevelA = 0.55f, atmosLevelB = 0.48f, atmosTone = 0.78f;
     bool atmosFollowPlay = true;
     float fxWow = 0.18f, fxDrive = 0.08f, fxLp = 0.78f, fxHp = 0.03f;
     float fxCrush = 0.00f, fxChorus = 0.24f, fxTrem = 0.16f;
@@ -28,11 +29,129 @@ struct SynthParams {
     bool isTransportPlaying = false;
 };
 
-struct DecodedSample {
-    std::vector<float> L, R;
-    double sampleRate = 44100.0;
-    int rootMidi = 60;
-    bool valid() const { return !L.empty() && L.size() == R.size(); }
+// Shared immutable studio sample bank (loaded once per process -> instant DAW instantiation & zero duplicate RAM!)
+struct SharedStudioLibrary {
+    // Dense 48kHz multi-velocity Keys banks
+    std::vector<DecodedSample> rhodes, wurli, piano, pianet, kalimba, harp;
+    // Dense 48kHz multi-velocity + round-robin Guitar banks
+    std::vector<DecodedSample> gtrAcoustic, gtrElectric;
+    // Dense 48kHz round-robin Bass banks
+    std::vector<DecodedSample> bassUpright, bassElectric;
+    // 4 Dedicated Studio Drum Kits (0=bossa, 1=lofi, 2=rusty, 3=studio) x 12 lanes x 2 vel x 2 RR
+    std::array<std::array<std::array<std::array<DecodedSample, 2>, 2>, kNumDrumLanes>, 4> drumKits;
+    bool hdLoaded = false;
+
+    static const SharedStudioLibrary& get() {
+        static SharedStudioLibrary instance;
+        return instance;
+    }
+
+private:
+    SharedStudioLibrary() {
+        auto libDir = SampleLibraryHelper::findLibraryDir();
+        if (libDir.isDirectory()) {
+            rhodes      = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/rhodes"));
+            wurli       = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/wurli"));
+            piano       = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/piano"));
+            pianet      = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/pianet"));
+            kalimba     = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/kalimba"));
+            harp        = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Keys/harp"));
+            gtrAcoustic = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Guitars/acoustic"));
+            gtrElectric = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Guitars/electric"));
+            bassUpright = SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Bass/upright"));
+            bassElectric= SampleLibraryHelper::loadKeyBank(libDir.getChildFile("Bass/electric"));
+
+            const char* kitNames[4] = { "bossa", "lofi", "rusty", "studio" };
+            for (int k = 0; k < 4; ++k) {
+                auto kDir = libDir.getChildFile("Drums").getChildFile(kitNames[k]);
+                for (int l = 0; l < kNumDrumLanes; ++l) {
+                    for (int v = 0; v < 2; ++v) {
+                        for (int r = 0; r < 2; ++r) {
+                            auto fn = juce::String::formatted("l%02d_v%d_r%d.ogg", l, v, r);
+                            auto ds = SampleLibraryHelper::decodeAudioFile(kDir.getChildFile(fn));
+                            if (ds.valid())
+                                drumKits[static_cast<size_t>(k)][static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)] = std::move(ds);
+                        }
+                    }
+                }
+            }
+            hdLoaded = !rhodes.empty() && !gtrAcoustic.empty();
+        }
+
+        // Graceful fallback to embedded BinaryData if external Library wasn't found
+        auto addEmb = [](std::vector<DecodedSample>& dst, const void* d, int sz, int midi) {
+            auto s = SampleLibraryHelper::decodeOggMemory(d, sz, midi);
+            if (s.valid()) dst.push_back(std::move(s));
+        };
+        if (rhodes.empty()) {
+            addEmb(rhodes, TapeChordAudio::rhodes_45_ogg, TapeChordAudio::rhodes_45_oggSize, 45);
+            addEmb(rhodes, TapeChordAudio::rhodes_55_ogg, TapeChordAudio::rhodes_55_oggSize, 55);
+            addEmb(rhodes, TapeChordAudio::rhodes_62_ogg, TapeChordAudio::rhodes_62_oggSize, 62);
+            addEmb(rhodes, TapeChordAudio::rhodes_71_ogg, TapeChordAudio::rhodes_71_oggSize, 71);
+        }
+        if (wurli.empty()) wurli = rhodes;
+        if (pianet.empty()) pianet = rhodes;
+        if (piano.empty()) {
+            addEmb(piano, TapeChordAudio::piano_48_ogg, TapeChordAudio::piano_48_oggSize, 48);
+            addEmb(piano, TapeChordAudio::piano_57_ogg, TapeChordAudio::piano_57_oggSize, 57);
+            addEmb(piano, TapeChordAudio::piano_60_ogg, TapeChordAudio::piano_60_oggSize, 60);
+            addEmb(piano, TapeChordAudio::piano_69_ogg, TapeChordAudio::piano_69_oggSize, 69);
+        }
+        if (kalimba.empty()) {
+            addEmb(kalimba, TapeChordAudio::kalimba_47_ogg, TapeChordAudio::kalimba_47_oggSize, 47);
+            addEmb(kalimba, TapeChordAudio::kalimba_54_ogg, TapeChordAudio::kalimba_54_oggSize, 54);
+            addEmb(kalimba, TapeChordAudio::kalimba_61_ogg, TapeChordAudio::kalimba_61_oggSize, 61);
+            addEmb(kalimba, TapeChordAudio::kalimba_69_ogg, TapeChordAudio::kalimba_69_oggSize, 69);
+        }
+        if (harp.empty()) {
+            addEmb(harp, TapeChordAudio::harp_48_ogg, TapeChordAudio::harp_48_oggSize, 48);
+            addEmb(harp, TapeChordAudio::harp_58_ogg, TapeChordAudio::harp_58_oggSize, 58);
+            addEmb(harp, TapeChordAudio::harp_60_ogg, TapeChordAudio::harp_60_oggSize, 60);
+            addEmb(harp, TapeChordAudio::harp_70_ogg, TapeChordAudio::harp_70_oggSize, 70);
+        }
+        if (gtrElectric.empty()) {
+            addEmb(gtrElectric, TapeChordAudio::gtr_52_ogg, TapeChordAudio::gtr_52_oggSize, 52);
+            addEmb(gtrElectric, TapeChordAudio::gtr_57_ogg, TapeChordAudio::gtr_57_oggSize, 57);
+            addEmb(gtrElectric, TapeChordAudio::gtr_62_ogg, TapeChordAudio::gtr_62_oggSize, 62);
+            addEmb(gtrElectric, TapeChordAudio::gtr_67_ogg, TapeChordAudio::gtr_67_oggSize, 67);
+        }
+        if (gtrAcoustic.empty()) gtrAcoustic = gtrElectric;
+        if (bassUpright.empty()) {
+            addEmb(bassUpright, TapeChordAudio::bass_39_ogg, TapeChordAudio::bass_39_oggSize, 39);
+            addEmb(bassUpright, TapeChordAudio::bass_43_ogg, TapeChordAudio::bass_43_oggSize, 43);
+            addEmb(bassUpright, TapeChordAudio::bass_46_ogg, TapeChordAudio::bass_46_oggSize, 46);
+            addEmb(bassUpright, TapeChordAudio::bass_50_ogg, TapeChordAudio::bass_50_oggSize, 50);
+        }
+        if (bassElectric.empty()) bassElectric = bassUpright;
+
+        // Fill any missing drum kit slot with embedded drum fallback
+        const std::array<std::pair<const void*, int>, kNumDrumLanes> embDrums = {{
+            { TapeChordAudio::drum_kick_ogg,   TapeChordAudio::drum_kick_oggSize },
+            { TapeChordAudio::drum_snare_ogg,  TapeChordAudio::drum_snare_oggSize },
+            { TapeChordAudio::drum_rim_ogg,    TapeChordAudio::drum_rim_oggSize },
+            { TapeChordAudio::drum_chh_ogg,    TapeChordAudio::drum_chh_oggSize },
+            { TapeChordAudio::drum_ohh_ogg,    TapeChordAudio::drum_ohh_oggSize },
+            { TapeChordAudio::drum_shaker_ogg, TapeChordAudio::drum_shaker_oggSize },
+            { TapeChordAudio::drum_bongo_ogg,  TapeChordAudio::drum_bongo_oggSize },
+            { TapeChordAudio::drum_brush_ogg,  TapeChordAudio::drum_brush_oggSize },
+            { TapeChordAudio::drum_snap_ogg,   TapeChordAudio::drum_snap_oggSize },
+            { TapeChordAudio::drum_wood_ogg,   TapeChordAudio::drum_wood_oggSize },
+            { TapeChordAudio::drum_paper_ogg,  TapeChordAudio::drum_paper_oggSize },
+            { TapeChordAudio::drum_click_ogg,  TapeChordAudio::drum_click_oggSize }
+        }};
+        for (int k = 0; k < 4; ++k) {
+            for (int l = 0; l < kNumDrumLanes; ++l) {
+                for (int v = 0; v < 2; ++v) {
+                    for (int r = 0; r < 2; ++r) {
+                        auto& slot = drumKits[static_cast<size_t>(k)][static_cast<size_t>(l)][static_cast<size_t>(v)][static_cast<size_t>(r)];
+                        if (!slot.valid())
+                            slot = SampleLibraryHelper::decodeOggMemory(embDrums[static_cast<size_t>(l)].first,
+                                                                        embDrums[static_cast<size_t>(l)].second);
+                    }
+                }
+            }
+        }
+    }
 };
 
 class LoFiSynthEngine {
@@ -40,51 +159,21 @@ public:
     void prepare(double sampleRate, int maxBlockSize) {
         sr_ = std::max(22050.0, sampleRate);
         invSr_ = 1.0f / static_cast<float>(sr_);
+        lib_ = &SharedStudioLibrary::get();
+        fx_.prepare(sr_, maxBlockSize);
 
-        // Pre-allocate delay lines (zero allocations during processBlock)
-        wowBufLen_ = static_cast<int>(sr_ * 0.12) + 8;
-        wowBufL_.assign(static_cast<size_t>(wowBufLen_), 0.0f);
-        wowBufR_.assign(static_cast<size_t>(wowBufLen_), 0.0f);
-        wowWrite_ = 0;
-
-        chorusBufLen_ = static_cast<int>(sr_ * 0.08) + 8;
-        chorusBufL_.assign(static_cast<size_t>(chorusBufLen_), 0.0f);
-        chorusBufR_.assign(static_cast<size_t>(chorusBufLen_), 0.0f);
-        chorusWrite_ = 0;
-
-        delayBufLen_ = static_cast<int>(sr_ * 2.0) + 16;
-        delayBufL_.assign(static_cast<size_t>(delayBufLen_), 0.0f);
-        delayBufR_.assign(static_cast<size_t>(delayBufLen_), 0.0f);
-        delayWrite_ = 0;
-
-        // Clean 12dB/oct TPT State Variable Filters (zero aliasing / zero zipper noise!)
+        // Warm Jazz Guitar Amp/Cabinet Filters (turns clean electric into rich Fender Twin / JC-120 warmth!)
         juce::dsp::ProcessSpec spec{ sr_, static_cast<juce::uint32>(std::max(64, maxBlockSize)), 2 };
-        masterLp_.prepare(spec);
-        masterLp_.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
-        masterLp_.setResonance(0.707f);
+        gtrCabLp_.prepare(spec);
+        gtrCabLp_.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
+        gtrCabLp_.setCutoffFrequency(3900.0f);
+        gtrCabLp_.setResonance(0.78f);
 
-        masterHp_.prepare(spec);
-        masterHp_.setType(juce::dsp::StateVariableTPTFilterType::highpass);
-        masterHp_.setResonance(0.707f);
+        gtrCabHp_.prepare(spec);
+        gtrCabHp_.setType(juce::dsp::StateVariableTPTFilterType::highpass);
+        gtrCabHp_.setCutoffFrequency(110.0f);
+        gtrCabHp_.setResonance(0.707f);
 
-        atmosLp_.prepare(spec);
-        atmosLp_.setType(juce::dsp::StateVariableTPTFilterType::lowpass);
-        atmosLp_.setResonance(0.707f);
-
-        reverb_.setSampleRate(sr_);
-        juce::Reverb::Parameters rp;
-        rp.roomSize = 0.68f;
-        rp.damping = 0.72f;
-        rp.width = 0.92f;
-        rp.wetLevel = 1.0f;
-        rp.dryLevel = 0.0f;
-        reverb_.setParameters(rp);
-        reverb_.reset();
-
-        if (!samplesLoaded_) {
-            loadAllEmbeddedSamples();
-            samplesLoaded_ = true;
-        }
         resetVoices();
     }
 
@@ -93,49 +182,51 @@ public:
         for (auto& v : guitarVoices_) v.active = false;
         bassVoice_.active = false;
         for (auto& v : drumVoices_) v.active = false;
-        duckEnv_ = 1.0f;
-        atmosEnv_ = 0.0f;
-        atmosPosA_ = 0.0;
-        atmosPosB_ = 0.0;
-        delayLpL_ = delayLpR_ = 0.0f;
-        crushHoldL_ = crushHoldR_ = 0.0f;
-        crushCounter_ = 0.0f;
-        masterLp_.reset();
-        masterHp_.reset();
-        atmosLp_.reset();
+        drumCompEnv_ = 0.0f;
+        gtrCabLp_.reset();
+        gtrCabHp_.reset();
+        fx_.reset();
     }
 
+    bool isHdLibraryLoaded() const { return lib_ && lib_->hdLoaded; }
+
     void triggerKeys(int midi, float vel, float durSec, int preset) {
+        if (!lib_) return;
         int slot = findVoiceSlot(keysVoices_);
         auto& v = keysVoices_[static_cast<size_t>(slot)];
         v.active = true;
         v.preset = preset;
         v.midi = midi;
         v.freq = midiToFreq(midi);
-        v.vel = std::clamp(vel, 0.05f, 1.0f);
+        v.vel = std::clamp(vel, 0.08f, 1.0f);
         v.age = 0.0f;
-        v.dur = std::max(0.12f, durSec);
-        v.phase1 = v.phase2 = v.phase3 = 0.0f;
+        v.dur = std::max(0.14f, durSec);
+        v.phase1 = v.phase2 = 0.0f;
         v.fltL = v.fltR = 0.0f;
         v.samplePos = 0.0;
         v.sample = nullptr;
+        v.pan = std::clamp((static_cast<float>(midi) - 62.0f) * 0.018f, -0.35f, 0.35f); // natural piano stereo spread!
 
-        // Bind real CC0 multi-samples where applicable!
-        if (preset == 0 || preset == 1 || preset == 2 || preset == 4) {
-            v.sample = pickNearestSample(rhodesSamples_, midi);
+        ++rrCounter_;
+        if (preset == 0 || preset == 1) {
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->rhodes, midi, v.vel, rrCounter_);
+        } else if (preset == 2) {
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->wurli, midi, v.vel, rrCounter_);
         } else if (preset == 3 || preset == 6) {
-            v.sample = pickNearestSample(pianoSamples_, midi);
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->piano, midi, v.vel, rrCounter_);
+        } else if (preset == 4) {
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->pianet, midi, v.vel, rrCounter_);
         } else if (preset == 9 || preset == 10) {
-            v.sample = pickNearestSample(harpSamples_, midi);
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->harp, midi, v.vel, rrCounter_);
         } else if (preset == 11 || preset == 12 || preset == 13) {
             int targetMidi = (preset == 13) ? std::min(88, midi + 12) : midi;
-            v.sample = pickNearestSample(kalimbaSamples_, targetMidi);
+            v.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->kalimba, targetMidi, v.vel, rrCounter_);
             if (preset == 13) v.midi = targetMidi;
         }
 
         if (v.sample && v.sample->valid()) {
             double semi = static_cast<double>(v.midi - v.sample->rootMidi);
-            if (preset == 4) semi += static_cast<double>(randSigned() * 0.08f);
+            if (preset == 4) semi += static_cast<double>(randSigned() * 0.06f);
             v.sampleInc = (v.sample->sampleRate / sr_) * std::pow(2.0, semi / 12.0);
         } else {
             v.sampleInc = 1.0;
@@ -143,20 +234,25 @@ public:
     }
 
     void triggerGuitar(int midi, float vel, float durSec, int preset) {
+        if (!lib_) return;
         int slot = findVoiceSlot(guitarVoices_);
         auto& v = guitarVoices_[static_cast<size_t>(slot)];
         v.active = true;
         v.preset = preset;
         v.midi = midi;
-        v.vel = std::clamp(vel, 0.05f, 1.0f);
+        v.vel = std::clamp(vel, 0.08f, 1.0f);
         v.age = 0.0f;
-        v.dur = std::max(0.10f, durSec);
+        v.dur = std::max(0.12f, durSec);
         v.tremPhase = 0.0f;
         v.fltL = v.fltR = 0.0f;
         v.samplePos = 0.0;
+        v.pan = 0.16f + randSigned() * 0.10f; // organic right-of-center guitar placement
 
-        // Bossa Nylon uses warm acoustic Harp + Guitar character; others use Real CC0 Guitar!
-        v.sample = (preset == 0) ? pickNearestSample(harpSamples_, midi) : pickNearestSample(guitarSamples_, midi);
+        ++rrCounter_;
+        // Acoustic presets (0 = Bossa Warm Acoustic, 3 = Intimate Bedroom Acoustic) use REAL Studio Acoustic Guitar!
+        bool useAcoustic = (preset == 0 || preset == 3);
+        const auto& bank = useAcoustic ? lib_->gtrAcoustic : lib_->gtrElectric;
+        v.sample = SampleLibraryHelper::pickVelocityAndRR(bank, midi, v.vel, rrCounter_);
         if (v.sample && v.sample->valid()) {
             double semi = static_cast<double>(midi - v.sample->rootMidi);
             v.sampleInc = (v.sample->sampleRate / sr_) * std::pow(2.0, semi / 12.0);
@@ -166,19 +262,25 @@ public:
     }
 
     void triggerBass(int midi, float vel, float durSec, int preset) {
+        if (!lib_) return;
         float targetF = midiToFreq(midi);
         if (!bassVoice_.active) bassVoice_.curFreq = targetF;
         bassVoice_.active = true;
         bassVoice_.preset = preset;
         bassVoice_.midi = midi;
         bassVoice_.targetFreq = targetF;
-        bassVoice_.vel = std::clamp(vel, 0.05f, 1.0f);
+        bassVoice_.vel = std::clamp(vel, 0.08f, 1.0f);
         bassVoice_.age = 0.0f;
-        bassVoice_.dur = std::max(0.12f, durSec);
+        bassVoice_.dur = std::max(0.14f, durSec);
         bassVoice_.samplePos = 0.0;
-        bassVoice_.sample = (preset == 0 || preset == 1 || preset == 3 || preset == 5)
-            ? pickNearestSample(bassSamples_, midi)
-            : nullptr;
+        ++rrCounter_;
+
+        if (preset == 0 || preset == 3)
+            bassVoice_.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->bassUpright, midi, bassVoice_.vel, rrCounter_);
+        else if (preset == 1 || preset == 5)
+            bassVoice_.sample = SampleLibraryHelper::pickVelocityAndRR(lib_->bassElectric, midi, bassVoice_.vel, rrCounter_);
+        else
+            bassVoice_.sample = nullptr;
 
         if (bassVoice_.sample && bassVoice_.sample->valid()) {
             double semi = static_cast<double>(midi - bassVoice_.sample->rootMidi);
@@ -189,27 +291,35 @@ public:
     }
 
     void triggerDrum(int lane, float vel, int drumStyle, float fxDuck) {
-        if (lane < 0 || lane >= kNumDrumLanes) return;
-        if (lane == 0) {
-            duckTarget_ = std::max(0.28f, 1.0f - fxDuck * 0.68f);
-            duckHoldSamples_ = static_cast<int>(sr_ * 0.016);
+        if (!lib_ || lane < 0 || lane >= kNumDrumLanes) return;
+        if (lane == 0) fx_.triggerKickDuck(fxDuck);
+
+        // Choke open hi-hat when closed hi-hat hits (realistic drummer!)
+        if (lane == 3) {
+            for (auto& d : drumVoices_)
+                if (d.active && d.lane == 4) d.choking = true;
         }
+
         int slot = findVoiceSlot(drumVoices_);
         auto& d = drumVoices_[static_cast<size_t>(slot)];
         d.active = true;
+        d.choking = false;
+        d.chokeGain = 1.0f;
         d.lane = lane;
-        d.vel = std::clamp(vel, 0.05f, 1.0f);
+        d.vel = std::clamp(vel, 0.08f, 1.0f);
         d.age = 0.0f;
         d.samplePos = 0.0;
 
-        bool fatKick = (lane == 0 && (drumStyle == DSTYLE_LOFIHOUSE || drumStyle == DSTYLE_BOOMBAP));
-        d.sample = fatKick ? &drumKickHouse_ : &drumSamples_[static_cast<size_t>(lane)];
-        float pitchJitter = 1.0f + randSigned() * 0.015f;
+        int kitIdx = selectDrumKitForStyle(drumStyle);
+        int velIdx = (d.vel >= 0.62f) ? 1 : 0;
+        int rrIdx = (++drumRR_[static_cast<size_t>(lane)]) & 1;
+
+        d.sample = &lib_->drumKits[static_cast<size_t>(kitIdx)][static_cast<size_t>(lane)][static_cast<size_t>(velIdx)][static_cast<size_t>(rrIdx)];
+        float pitchJitter = 1.0f + randSigned() * 0.010f;
         d.sampleInc = (d.sample && d.sample->valid()) ? ((d.sample->sampleRate / sr_) * pitchJitter) : 1.0;
 
-        // Subtle organic stereo placement per drum lane
         static constexpr float kPans[kNumDrumLanes] = {
-            0.0f, 0.0f, -0.14f, 0.18f, 0.22f, -0.24f, 0.28f, -0.10f, 0.20f, -0.26f, 0.26f, -0.18f
+            0.0f, 0.0f, -0.14f, 0.20f, 0.24f, -0.26f, 0.28f, -0.12f, 0.22f, -0.28f, 0.26f, -0.18f
         };
         d.pan = kPans[lane];
     }
@@ -222,30 +332,37 @@ public:
         auto* outL = buffer.getWritePointer(0);
         auto* outR = (numCh >= 2) ? buffer.getWritePointer(1) : outL;
 
-        // Smooth 12dB/oct SVF cutoff updates
-        const float lpCut = std::clamp(1100.0f * std::pow(15.5f, std::clamp(p.fxLp, 0.0f, 1.0f)), 400.0f, static_cast<float>(sr_ * 0.44));
-        const float hpCut = std::clamp(22.0f * std::pow(32.0f, std::clamp(p.fxHp, 0.0f, 1.0f)), 20.0f, 900.0f);
-        const float atCut = std::clamp(900.0f * std::pow(14.5f, std::clamp(p.atmosTone, 0.0f, 1.0f)), 400.0f, static_cast<float>(sr_ * 0.44));
+        TapeFxParams fp;
+        fp.masterVol = p.masterVol;
+        fp.atmosVol = p.atmosVol;
+        fp.muteAtmos = p.muteAtmos;
+        fp.atmosSlotA = p.atmosSlotA;
+        fp.atmosSlotB = p.atmosSlotB;
+        fp.atmosLevelA = p.atmosLevelA;
+        fp.atmosLevelB = p.atmosLevelB;
+        fp.atmosTone = p.atmosTone;
+        fp.atmosFollowPlay = p.atmosFollowPlay;
+        fp.fxWow = p.fxWow;
+        fp.fxDrive = p.fxDrive;
+        fp.fxLp = p.fxLp;
+        fp.fxHp = p.fxHp;
+        fp.fxCrush = p.fxCrush;
+        fp.fxChorus = p.fxChorus;
+        fp.fxTrem = p.fxTrem;
+        fp.fxSpace = p.fxSpace;
+        fp.fxDelay = p.fxDelay;
+        fp.fxDuck = p.fxDuck;
+        fp.bpm = p.bpm;
+        fp.isTransportPlaying = p.isTransportPlaying;
 
-        masterLp_.setCutoffFrequency(lpCut);
-        masterHp_.setCutoffFrequency(hpCut);
-        atmosLp_.setCutoffFrequency(atCut);
+        fx_.updateFilters(fp);
 
-        // GENTLE warm tape saturation (0% = 100% pure linear! Never harsh!)
-        const float driveAmt = std::clamp(p.fxDrive, 0.0f, 1.0f);
-        const float driveK = 1.0f + driveAmt * 1.55f;
-        const float invTanhK = 1.0f / std::tanh(driveK);
-
-        // SP-404 Vintage Sampler Decimation (only active when fxCrush > 0.02!)
-        const float crushPeriod = 1.0f + p.fxCrush * 7.0f; // 1x..8x sample-rate hold
-
-        const float dotted8thSec = static_cast<float>((60.0 / std::clamp(p.bpm, 40.0, 220.0)) * 0.75);
-        const int delaySampsL = std::clamp(static_cast<int>(dotted8thSec * sr_), 64, delayBufLen_ - 8);
-        const int delaySampsR = std::clamp(static_cast<int>(dotted8thSec * 0.5f * sr_), 64, delayBufLen_ - 8);
-        const float delayFb = 0.25f + p.fxDelay * 0.38f;
+        // Adapt guitar amp cutoff cleanly per guitar preset
+        float gtrCut = (p.guitarPreset == 1) ? 2800.0f : ((p.guitarPreset == 0 || p.guitarPreset == 3) ? 6200.0f : 4200.0f);
+        gtrCabLp_.setCutoffFrequency(gtrCut);
 
         const bool atmosWant = !p.muteAtmos && (!p.atmosFollowPlay || p.isTransportPlaying);
-        const float atmosTargetEnv = atmosWant ? (p.atmosVol * 0.60f) : 0.0f;
+        const float atmosTargetEnv = atmosWant ? (p.atmosVol * 0.65f) : 0.0f;
 
         constexpr int kChunk = 256;
         float revL[kChunk], revR[kChunk];
@@ -257,13 +374,13 @@ public:
             for (int i = 0; i < n; ++i) {
                 const int idx = offset + i;
 
-                // 1. Melodic Bus (Real multi-sampled Keys + Real Guitar) — clean headroom!
+                // 1. Melodic Bus (HD Multi-Velocity Keys + Amp-Shaped Real Guitar)
                 float melL = 0.0f, melR = 0.0f;
                 if (!p.muteKeys && p.keysVol > 0.005f) {
                     float kL = 0.0f, kR = 0.0f;
                     renderKeysSample(kL, kR);
-                    melL += kL * p.keysVol * 0.28f;
-                    melR += kR * p.keysVol * 0.28f;
+                    melL += kL * p.keysVol * 0.42f;
+                    melR += kR * p.keysVol * 0.42f;
                 } else {
                     advanceInactiveKeys();
                 }
@@ -271,162 +388,84 @@ public:
                 if (!p.muteGuitar && p.guitarVol > 0.005f) {
                     float gL = 0.0f, gR = 0.0f;
                     renderGuitarSample(gL, gR);
-                    melL += gL * p.guitarVol * 0.24f;
-                    melR += gR * p.guitarVol * 0.24f;
+                    // Warm Studio Amp/Cabinet Shaping (removes harsh DI fizz!)
+                    gL = gtrCabLp_.processSample(0, gtrCabHp_.processSample(0, gL));
+                    gR = gtrCabLp_.processSample(1, gtrCabHp_.processSample(1, gR));
+                    // Subtle warm tube even-harmonic body on electric guitar presets
+                    if (p.guitarPreset != 0 && p.guitarPreset != 3) {
+                        gL = std::tanh(gL * 1.25f) * 0.90f;
+                        gR = std::tanh(gR * 1.25f) * 0.90f;
+                    }
+                    melL += gL * p.guitarVol * 0.36f;
+                    melR += gR * p.guitarVol * 0.36f;
                 }
 
-                // Rhodes Stereo Auto-Pan Tremolo
-                tremPhase_ += 4.1f * invSr_;
-                if (tremPhase_ >= 1.0f) tremPhase_ -= 1.0f;
-                float trMod = std::sin(kTwoPi * tremPhase_) * p.fxTrem * 0.26f;
-                melL *= (1.0f + trMod);
-                melR *= (1.0f - trMod);
+                // Tremolo + BBD Stereo Chorus on melodic bus
+                fx_.processMelodicPre(melL, melR, fp);
 
-                // BBD Vintage Stereo Chorus
-                chorusPhase_ += 0.65f * invSr_;
-                if (chorusPhase_ >= 1.0f) chorusPhase_ -= 1.0f;
-                float chLfo = std::sin(kTwoPi * chorusPhase_);
-                chorusBufL_[static_cast<size_t>(chorusWrite_)] = melL;
-                chorusBufR_[static_cast<size_t>(chorusWrite_)] = melR;
-                float chDelL = (0.017f + 0.0040f * chLfo) * static_cast<float>(sr_);
-                float chDelR = (0.021f - 0.0040f * chLfo) * static_cast<float>(sr_);
-                float chWetL = readDelayFrac(chorusBufL_, chorusBufLen_, chorusWrite_, chDelL);
-                float chWetR = readDelayFrac(chorusBufR_, chorusBufLen_, chorusWrite_, chDelR);
-                chorusWrite_ = (chorusWrite_ + 1) % chorusBufLen_;
-                melL += chWetL * p.fxChorus * 0.36f;
-                melR += chWetR * p.fxChorus * 0.36f;
-
-                // 2. REAL CC0 2-Slot Stereo Atmosphere (seamless resampled playback!)
-                atmosEnv_ += (atmosTargetEnv - atmosEnv_) * (14.0f * invSr_);
+                // 2. Real 48kHz 2-Slot Stereo Ambience
                 float atL = 0.0f, atR = 0.0f;
-                if (atmosEnv_ > 0.0002f) {
-                    if (p.atmosSlotA >= 0 && p.atmosSlotA < 9) {
-                        const auto& sA = atmosSamples_[static_cast<size_t>(p.atmosSlotA)];
-                        if (sA.valid()) {
-                            float l = 0, r = 0;
-                            readLoopSample(sA, atmosPosA_, l, r);
-                            atmosPosA_ += sA.sampleRate / sr_;
-                            if (atmosPosA_ >= static_cast<double>(sA.L.size()))
-                                atmosPosA_ -= static_cast<double>(sA.L.size());
-                            atL += l * p.atmosLevelA;
-                            atR += r * p.atmosLevelA;
-                        }
-                    }
-                    if (p.atmosSlotB >= 0 && p.atmosSlotB < 9) {
-                        const auto& sB = atmosSamples_[static_cast<size_t>(p.atmosSlotB)];
-                        if (sB.valid()) {
-                            float l = 0, r = 0;
-                            readLoopSample(sB, atmosPosB_, l, r);
-                            atmosPosB_ += sB.sampleRate / sr_;
-                            if (atmosPosB_ >= static_cast<double>(sB.L.size()))
-                                atmosPosB_ -= static_cast<double>(sB.L.size());
-                            atL += l * p.atmosLevelB;
-                            atR += r * p.atmosLevelB;
-                        }
-                    }
-                    atL = atmosLp_.processSample(0, atL) * atmosEnv_;
-                    atR = atmosLp_.processSample(1, atR) * atmosEnv_;
-                }
+                fx_.renderAtmosSample(fp, atmosTargetEnv, atL, atR);
 
-                // 3. Smooth Kick Auto-Duck Envelope
-                if (duckHoldSamples_ > 0) {
-                    --duckHoldSamples_;
-                    duckEnv_ += (duckTarget_ - duckEnv_) * (160.0f * invSr_);
-                } else {
-                    duckEnv_ += (1.0f - duckEnv_) * (6.2f * invSr_);
-                }
+                // 3. Smooth Kick Auto-Duck
+                float duckEnv = fx_.stepKickDuck();
+                float duckedMelL = melL * duckEnv;
+                float duckedMelR = melR * duckEnv;
+                float duckedAtL = atL * (0.45f + 0.55f * duckEnv);
+                float duckedAtR = atR * (0.45f + 0.55f * duckEnv);
 
-                float duckedMelL = melL * duckEnv_;
-                float duckedMelR = melR * duckEnv_;
-                float duckedAtL = atL * (0.4f + 0.6f * duckEnv_);
-                float duckedAtR = atR * (0.4f + 0.6f * duckEnv_);
+                // 4. Tape Wow & Flutter (Melodic bus only — keeps drums punchy & ambiences pure!)
+                float wowedL = 0.0f, wowedR = 0.0f;
+                fx_.processWow(duckedMelL, duckedMelR, p.fxWow, wowedL, wowedR);
 
-                // 4. Tape Wow & Flutter (applied cleanly to Melodic bus ONLY — never distorts ambience!)
-                wowPhase1_ += 0.52f * invSr_; if (wowPhase1_ >= 1.0f) wowPhase1_ -= 1.0f;
-                wowPhase2_ += 5.40f * invSr_; if (wowPhase2_ >= 1.0f) wowPhase2_ -= 1.0f;
-                float wowMod = (std::sin(kTwoPi * wowPhase1_) * 0.0022f + std::sin(kTwoPi * wowPhase2_) * 0.00038f) * p.fxWow;
-                wowBufL_[static_cast<size_t>(wowWrite_)] = duckedMelL;
-                wowBufR_[static_cast<size_t>(wowWrite_)] = duckedMelR;
-                float wowDelSamps = (0.014f + wowMod) * static_cast<float>(sr_);
-                float wowedL = readDelayFrac(wowBufL_, wowBufLen_, wowWrite_, wowDelSamps);
-                float wowedR = readDelayFrac(wowBufR_, wowBufLen_, wowWrite_, wowDelSamps + 2.5f);
-                wowWrite_ = (wowWrite_ + 1) % wowBufLen_;
+                // 5. Real Studio Upright / Electric P-Bass (tight mono sub foundation!)
+                float bassS = (!p.muteBass && p.bassVol > 0.005f) ? (renderBassSample() * p.bassVol * 0.44f) : 0.0f;
 
-                // 5. Real Bass (clean, warm, punchy — completely clean path!)
-                float bassS = (!p.muteBass && p.bassVol > 0.005f) ? (renderBassSample() * p.bassVol * 0.34f) : 0.0f;
-
-                // 6. Real Studio CC0 Drums & Foley
+                // 6. 4-Kit Studio Drums + Drum Bus Glue Compressor!
                 float drL = 0.0f, drR = 0.0f;
                 if (!p.muteDrums && p.drumsVol > 0.005f) {
                     renderDrumsSample(drL, drR);
-                    drL *= p.drumsVol * 0.48f;
-                    drR *= p.drumsVol * 0.48f;
+                    // Soft-knee Drum Bus Glue Compressor (12ms attack lets transients snap, 80ms release glues kit!)
+                    float det = std::max(std::abs(drL), std::abs(drR));
+                    float coeff = (det > drumCompEnv_) ? (85.0f * invSr_) : (12.5f * invSr_);
+                    drumCompEnv_ += (det - drumCompEnv_) * coeff;
+                    float compGain = 1.0f;
+                    if (drumCompEnv_ > 0.35f) {
+                        float over = drumCompEnv_ - 0.35f;
+                        compGain = (0.35f + over * 0.42f) / drumCompEnv_;
+                    }
+                    float dg = p.drumsVol * 0.62f * compGain * 1.12f; // subtle makeup gain for punch!
+                    drL *= dg;
+                    drR *= dg;
                 }
 
-                // 7. SP-404 Vintage Sampler Crunch (ONLY on musical+drums when > 2%, smooth blend)
+                // 7. SP-404 Crush & Gentle Analog Tape Drive
                 float procL = wowedL + drL;
                 float procR = wowedR + drR;
-                if (p.fxCrush > 0.02f) {
-                    crushCounter_ += 1.0f;
-                    if (crushCounter_ >= crushPeriod) {
-                        crushCounter_ -= crushPeriod;
-                        crushHoldL_ = procL;
-                        crushHoldR_ = procR;
-                    }
-                    float mixAmt = p.fxCrush * 0.65f;
-                    procL = procL * (1.0f - mixAmt) + crushHoldL_ * mixAmt;
-                    procR = procR * (1.0f - mixAmt) + crushHoldR_ * mixAmt;
-                }
+                fx_.processCrushAndDrive(procL, procR, p.fxCrush, p.fxDrive);
 
-                // Gentle Tape Warmth Drive (100% transparent at 0%, warm musical saturation when raised)
-                if (driveAmt > 0.01f) {
-                    procL = std::tanh(procL * driveK) * invTanhK;
-                    procR = std::tanh(procR * driveK) * invTanhK;
-                }
+                // 8. Ping-Pong Tape Echo Delay
+                float delWetL = 0.0f, delWetR = 0.0f;
+                fx_.processTapeEcho(wowedL, wowedR, p.bpm, p.fxDelay, delWetL, delWetR);
 
-                // 8. Tape Echo Ping-Pong Delay (on melodic bus)
-                int rL = (delayWrite_ - delaySampsL + delayBufLen_) % delayBufLen_;
-                int rR = (delayWrite_ - delaySampsR + delayBufLen_) % delayBufLen_;
-                float dOutL = delayBufL_[static_cast<size_t>(rL)];
-                float dOutR = delayBufR_[static_cast<size_t>(rR)];
-                delayLpL_ += 0.22f * (dOutL - delayLpL_);
-                delayLpR_ += 0.22f * (dOutR - delayLpR_);
-                delayBufL_[static_cast<size_t>(delayWrite_)] = wowedL + delayLpR_ * delayFb;
-                delayBufR_[static_cast<size_t>(delayWrite_)] = wowedR + delayLpL_ * delayFb;
-                delayWrite_ = (delayWrite_ + 1) % delayBufLen_;
+                // Send to Dattorro Studio Plate Reverb
+                revL[i] = (wowedL + drL * 0.16f) * p.fxSpace * 0.56f;
+                revR[i] = (wowedR + drR * 0.16f) * p.fxSpace * 0.56f;
 
-                // Send to Dusty Space Reverb chunk
-                revL[i] = (wowedL + drL * 0.22f) * p.fxSpace * 0.42f;
-                revR[i] = (wowedR + drR * 0.22f) * p.fxSpace * 0.42f;
-
-                // Sum all clean buses (Ambiences bypass Drive/Bitcrush so nature sounds stay 100% crystal real!)
-                outL[idx] = procL + bassS + duckedAtL + delayLpL_ * p.fxDelay * 0.36f;
-                if (numCh >= 2)
-                    outR[idx] = procR + bassS + duckedAtR + delayLpR_ * p.fxDelay * 0.36f;
+                outL[idx] = procL + bassS + duckedAtL + delWetL;
+                if (numCh >= 2) outR[idx] = procR + bassS + duckedAtR + delWetR;
             }
 
-            // 9. Process Dusty Space Reverb + Master 12dB/oct HP & LP Filters + Transparent Peak Guard
-            reverb_.processStereo(revL, revR, n);
+            // 9. Lush Dattorro Plate Reverb + Master SVF + Transparent Studio Peak Guard
+            fx_.processReverbChunk(revL, revR, n, p.fxSpace);
 
             for (int i = 0; i < n; ++i) {
                 const int idx = offset + i;
                 float sL = outL[idx] + revL[i];
                 float sR = (numCh >= 2 ? outR[idx] : outL[idx]) + revR[i];
-
-                sL = masterHp_.processSample(0, sL);
-                sR = masterHp_.processSample(1, sR);
-                sL = masterLp_.processSample(0, sL);
-                sR = masterLp_.processSample(1, sR);
-
-                sL *= p.masterVol;
-                sR *= p.masterVol;
-
-                // Transparent Soft-Knee Peak Guard (100% linear below 0.78 -> ZERO distortion!)
-                sL = transparentPeakGuard(sL);
-                sR = transparentPeakGuard(sR);
-
-                outL[idx] = std::isfinite(sL) ? sL : 0.0f;
-                if (numCh >= 2) outR[idx] = std::isfinite(sR) ? sR : 0.0f;
+                fx_.finalizeMasterSample(sL, sR, p.masterVol);
+                outL[idx] = sL;
+                if (numCh >= 2) outR[idx] = sR;
             }
             offset += n;
         }
@@ -438,8 +477,8 @@ private:
     struct KeysVoice {
         bool active = false;
         int preset = 0, midi = 60;
-        float freq = 261.63f, vel = 0.7f, age = 0.0f, dur = 1.0f;
-        float phase1 = 0.0f, phase2 = 0.0f, phase3 = 0.0f;
+        float freq = 261.63f, vel = 0.7f, age = 0.0f, dur = 1.0f, pan = 0.0f;
+        float phase1 = 0.0f, phase2 = 0.0f;
         float fltL = 0.0f, fltR = 0.0f;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
@@ -448,7 +487,7 @@ private:
     struct GuitarVoice {
         bool active = false;
         int preset = 0, midi = 60;
-        float vel = 0.7f, age = 0.0f, dur = 0.8f, tremPhase = 0.0f;
+        float vel = 0.7f, age = 0.0f, dur = 0.8f, tremPhase = 0.0f, pan = 0.15f;
         float fltL = 0.0f, fltR = 0.0f;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
@@ -464,9 +503,9 @@ private:
     };
 
     struct DrumVoice {
-        bool active = false;
+        bool active = false, choking = false;
         int lane = 0;
-        float vel = 0.8f, age = 0.0f, pan = 0.0f;
+        float vel = 0.8f, age = 0.0f, pan = 0.0f, chokeGain = 1.0f;
         const DecodedSample* sample = nullptr;
         double samplePos = 0.0, sampleInc = 1.0;
     };
@@ -474,40 +513,33 @@ private:
     double sr_ = 48000.0;
     float invSr_ = 1.0f / 48000.0f;
     uint32_t rngState_ = 0x91A7B351u;
-    bool samplesLoaded_ = false;
+    int rrCounter_ = 0;
+    std::array<int, kNumDrumLanes> drumRR_{};
+    float drumCompEnv_ = 0.0f;
 
-    // Embedded Decoded CC0 Sample Libraries
-    std::array<DecodedSample, 9> atmosSamples_;
-    std::array<DecodedSample, kNumDrumLanes> drumSamples_;
-    DecodedSample drumKickHouse_;
-    std::vector<DecodedSample> rhodesSamples_, pianoSamples_, guitarSamples_, bassSamples_, kalimbaSamples_, harpSamples_;
+    const SharedStudioLibrary* lib_ = nullptr;
+    TapeFxChain fx_;
+    juce::dsp::StateVariableTPTFilter<float> gtrCabLp_, gtrCabHp_;
 
-    // Voices
     std::array<KeysVoice, 24> keysVoices_{};
     std::array<GuitarVoice, 12> guitarVoices_{};
     BassVoice bassVoice_{};
     std::array<DrumVoice, 24> drumVoices_{};
 
-    // FX state
-    std::vector<float> wowBufL_, wowBufR_, chorusBufL_, chorusBufR_, delayBufL_, delayBufR_;
-    int wowBufLen_ = 1, wowWrite_ = 0, chorusBufLen_ = 1, chorusWrite_ = 0, delayBufLen_ = 1, delayWrite_ = 0;
-    float wowPhase1_ = 0.0f, wowPhase2_ = 0.0f, chorusPhase_ = 0.0f, tremPhase_ = 0.0f;
-    float duckEnv_ = 1.0f, duckTarget_ = 1.0f;
-    int duckHoldSamples_ = 0;
-    float delayLpL_ = 0.0f, delayLpR_ = 0.0f;
-    float crushHoldL_ = 0.0f, crushHoldR_ = 0.0f, crushCounter_ = 0.0f;
-    float atmosEnv_ = 0.0f;
-    double atmosPosA_ = 0.0, atmosPosB_ = 0.0;
-
-    juce::dsp::StateVariableTPTFilter<float> masterLp_, masterHp_, atmosLp_;
-    juce::Reverb reverb_;
-
-    static inline float transparentPeakGuard(float x) {
-        float ax = std::abs(x);
-        if (ax <= 0.78f) return x;
-        float excess = ax - 0.78f;
-        float limited = 0.78f + 0.18f * std::tanh(excess / 0.18f);
-        return (x >= 0.0f) ? limited : -limited;
+    static int selectDrumKitForStyle(int drumStyle) {
+        switch (drumStyle) {
+            case DSTYLE_BOSSA:
+            case DSTYLE_MEDIEVAL:
+            case DSTYLE_SLEEPY:    return 0; // bossa (Swirly cajon, brushes, bongos, crossstick)
+            case DSTYLE_DILLA:
+            case DSTYLE_FOLEY:
+            case DSTYLE_HALFTIME:  return 1; // lofi (Virtuosity real Lo-Fi Mic studio kit)
+            case DSTYLE_BOOMBAP:
+            case DSTYLE_DUB:       return 2; // rusty (Big Rusty vintage dusty boom-bap kit)
+            case DSTYLE_CITYPOP:
+            case DSTYLE_LOFIHOUSE:
+            default:               return 3; // studio (Virtuosity crisp close/OH punchy kit)
+        }
     }
 
     static inline float polyBlep(float t, float dt) {
@@ -525,15 +557,6 @@ private:
         return (static_cast<float>(rngState_ >> 8) * (1.0f / 8388608.0f)) - 1.0f;
     }
 
-    static inline float readDelayFrac(const std::vector<float>& buf, int len, int writePos, float delaySamps) {
-        float rPos = static_cast<float>(writePos) - std::clamp(delaySamps, 1.0f, static_cast<float>(len - 2));
-        while (rPos < 0.0f) rPos += static_cast<float>(len);
-        int i0 = static_cast<int>(rPos) % len;
-        int i1 = (i0 + 1) % len;
-        float frac = rPos - std::floor(rPos);
-        return buf[static_cast<size_t>(i0)] * (1.0f - frac) + buf[static_cast<size_t>(i1)] * frac;
-    }
-
     static inline void readLinearSample(const DecodedSample& s, double pos, float& l, float& r) {
         size_t len = s.L.size();
         size_t i0 = static_cast<size_t>(pos);
@@ -541,26 +564,6 @@ private:
         float frac = static_cast<float>(pos - std::floor(pos));
         l = s.L[i0] * (1.0f - frac) + s.L[i0 + 1] * frac;
         r = s.R[i0] * (1.0f - frac) + s.R[i0 + 1] * frac;
-    }
-
-    static inline void readLoopSample(const DecodedSample& s, double pos, float& l, float& r) {
-        size_t len = s.L.size();
-        size_t i0 = static_cast<size_t>(pos) % len;
-        size_t i1 = (i0 + 1) % len;
-        float frac = static_cast<float>(pos - std::floor(pos));
-        l = s.L[i0] * (1.0f - frac) + s.L[i1] * frac;
-        r = s.R[i0] * (1.0f - frac) + s.R[i1] * frac;
-    }
-
-    static const DecodedSample* pickNearestSample(const std::vector<DecodedSample>& bank, int midi) {
-        const DecodedSample* best = nullptr;
-        int bestDist = 999;
-        for (const auto& s : bank) {
-            if (!s.valid()) continue;
-            int d = std::abs(midi - s.rootMidi);
-            if (d < bestDist) { bestDist = d; best = &s; }
-        }
-        return best;
     }
 
     template <typename Arr>
@@ -587,7 +590,7 @@ private:
             if (!v.active) continue;
             v.age += invSr_;
             int p = v.preset;
-            float relDur = (p == 6 || p == 7 || p == 8) ? 0.65f : 0.35f;
+            float relDur = (p == 6 || p == 7 || p == 8) ? 0.75f : 0.42f;
             if (v.age > v.dur + relDur) { v.active = false; continue; }
 
             float sL = 0.0f, sR = 0.0f;
@@ -598,55 +601,63 @@ private:
                 readLinearSample(*v.sample, v.samplePos, sL, sR);
                 v.samplePos += v.sampleInc;
 
-                // Subtle preset-specific tone shaping (clean, zero clipping!)
-                if (p == 1) { // DX7 City Pop: add clean FM bell shimmer
+                // Velocity-sensitive tone shaping (soft notes = velvet warm, hard notes = clear bell/bark!)
+                float velBright = 0.22f + v.vel * 0.52f;
+                if (p == 1) { // DX7 City Pop FM shimmer
                     v.phase1 += v.freq * 3.0f * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
-                    float bell = std::sin(kTwoPi * v.phase1) * 0.14f * std::exp(-v.age * 7.0f);
+                    float bell = std::sin(kTwoPi * v.phase1) * 0.12f * std::exp(-v.age * 7.5f);
                     sL += bell; sR += bell;
-                } else if (p == 3 || p == 12) { // Felt Piano / Cozy Felt Kalimba: velvet LP warmth
-                    v.fltL += 0.18f * (sL - v.fltL);
-                    v.fltR += 0.18f * (sR - v.fltR);
+                } else if (p == 3 || p == 12) { // Una Corda Felt Piano / Felt Kalimba
+                    float a = 0.16f + v.vel * 0.24f;
+                    v.fltL += a * (sL - v.fltL);
+                    v.fltR += a * (sR - v.fltR);
                     sL = v.fltL * 1.15f; sR = v.fltR * 1.15f;
-                } else if (p == 6) { // Mello Tape Pad: slow attack velvet pad
-                    v.fltL += 0.14f * (sL - v.fltL);
-                    v.fltR += 0.14f * (sR - v.fltR);
-                    sL = v.fltL * 1.1f; sR = v.fltR * 1.1f;
-                } else if (p == 13) { // Music Box: delicate crystalline overtone
+                } else if (p == 6) { // Mello Tape Pad (slow velvet swell)
+                    v.fltL += 0.12f * (sL - v.fltL);
+                    v.fltR += 0.12f * (sR - v.fltR);
+                    sL = v.fltL * 1.15f; sR = v.fltR * 1.15f;
+                } else if (p == 0 || p == 2 || p == 4) { // Rhodes / Wurli / Pianet velocity warmth
+                    v.fltL += velBright * (sL - v.fltL);
+                    v.fltR += velBright * (sR - v.fltR);
+                    sL = v.fltL; sR = v.fltR;
+                } else if (p == 13) { // Music Box shimmer
                     v.phase1 += v.freq * 4.0f * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
-                    float chime = std::sin(kTwoPi * v.phase1) * 0.10f * std::exp(-v.age * 8.0f);
+                    float chime = std::sin(kTwoPi * v.phase1) * 0.09f * std::exp(-v.age * 8.0f);
                     sL = sL * 0.85f + chime; sR = sR * 0.85f + chime;
                 }
 
-                float atk = (p == 6) ? 0.26f : 0.006f;
-                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * (p == 6 ? 4.0f : 9.0f));
+                float atk = (p == 6) ? 0.28f : 0.004f;
+                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * (p == 6 ? 3.5f : 8.0f));
                 env = std::min(1.0f, v.age / atk) * rel;
-            } else if (p == 5) { // Dusty House / Dub Organ (clean pure additive sine harmonics)
+            } else if (p == 5) { // Dusty House / Dub Organ
                 v.phase1 += v.freq * invSr_; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
-                float o = std::sin(kTwoPi * v.phase1) * 0.55f
+                float o = std::sin(kTwoPi * v.phase1) * 0.56f
                         + std::sin(kTwoPi * v.phase1 * 2.0f) * 0.24f
                         + std::sin(kTwoPi * v.phase1 * 3.0f) * 0.08f;
                 sL = sR = o;
                 env = (v.age < v.dur) ? std::min(1.0f, v.age / 0.012f) : std::exp(-(v.age - v.dur) * 14.0f);
-            } else { // Cloud Strings (7) & Warm Juno Polysynth (8) — clean PolyBLEP anti-aliased!
+            } else { // Cloud Strings (7) & Warm Juno Polysynth (8) — PolyBLEP anti-aliased!
                 float dt1 = v.freq * invSr_;
-                float dt2 = v.freq * (p == 7 ? 1.0045f : 1.003f) * invSr_;
+                float dt2 = v.freq * (p == 7 ? 1.0042f : 1.0028f) * invSr_;
                 v.phase1 += dt1; if (v.phase1 >= 1.0f) v.phase1 -= 1.0f;
                 v.phase2 += dt2; if (v.phase2 >= 1.0f) v.phase2 -= 1.0f;
                 float saw1 = (2.0f * v.phase1 - 1.0f) - polyBlep(v.phase1, dt1);
                 float saw2 = (2.0f * v.phase2 - 1.0f) - polyBlep(v.phase2, dt2);
-                float rawL = (saw1 * 0.6f + saw2 * 0.4f) * 0.45f;
-                float rawR = (saw1 * 0.4f + saw2 * 0.6f) * 0.45f;
-                float cut = (p == 8) ? (0.06f + 0.12f * std::exp(-v.age * 2.5f)) : 0.08f;
+                float rawL = (saw1 * 0.62f + saw2 * 0.38f) * 0.45f;
+                float rawR = (saw1 * 0.38f + saw2 * 0.62f) * 0.45f;
+                float cut = (p == 8) ? (0.06f + 0.14f * std::exp(-v.age * 2.5f)) : 0.07f;
                 v.fltL += cut * (rawL - v.fltL);
                 v.fltR += cut * (rawR - v.fltR);
-                sL = v.fltL * 1.3f; sR = v.fltR * 1.3f;
-                float atk = (p == 7) ? 0.40f : 0.035f;
-                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * 4.0f);
+                sL = v.fltL * 1.35f; sR = v.fltR * 1.35f;
+                float atk = (p == 7) ? 0.38f : 0.032f;
+                float rel = (v.age < v.dur) ? 1.0f : std::exp(-(v.age - v.dur) * 3.8f);
                 env = std::min(1.0f, v.age / atk) * rel;
             }
 
-            sumL += sL * env * v.vel;
-            sumR += sR * env * v.vel;
+            float pL = 1.0f - std::max(0.0f, v.pan);
+            float pR = 1.0f + std::min(0.0f, v.pan);
+            sumL += sL * env * v.vel * pL;
+            sumR += sR * env * v.vel * pR;
         }
     }
 
@@ -654,7 +665,7 @@ private:
         for (auto& v : guitarVoices_) {
             if (!v.active || !v.sample || !v.sample->valid()) continue;
             v.age += invSr_;
-            float maxD = (v.preset == 2 || v.preset == 6) ? std::min(v.dur, 0.42f) : (v.dur + 0.25f);
+            float maxD = (v.preset == 2 || v.preset == 6) ? std::min(v.dur, 0.38f) : (v.dur + 0.28f);
             if (v.age > maxD + 0.18f || v.samplePos + 2.0 >= static_cast<double>(v.sample->L.size())) {
                 v.active = false;
                 continue;
@@ -664,23 +675,24 @@ private:
             readLinearSample(*v.sample, v.samplePos, sL, sR);
             v.samplePos += v.sampleInc;
 
-            // Warm tone shaping per Guitar Preset (neck pickup jazz, nylon, muted strat, tremolo)
-            float lpAlpha = (v.preset == 1) ? 0.16f : ((v.preset == 0) ? 0.24f : ((v.preset == 2) ? 0.38f : 0.30f));
+            float lpAlpha = (v.preset == 1) ? 0.22f : ((v.preset == 0) ? 0.36f : 0.44f);
             v.fltL += lpAlpha * (sL - v.fltL);
             v.fltR += lpAlpha * (sR - v.fltR);
-            sL = v.fltL * 1.15f;
-            sR = v.fltR * 1.15f;
+            sL = v.fltL * 1.10f;
+            sR = v.fltR * 1.10f;
 
             if (v.preset == 5) { // Vintage Tremolo Guitar
                 v.tremPhase += 5.2f * invSr_; if (v.tremPhase >= 1.0f) v.tremPhase -= 1.0f;
-                float tr = 0.78f + 0.22f * std::sin(kTwoPi * v.tremPhase);
+                float tr = 0.76f + 0.24f * std::sin(kTwoPi * v.tremPhase);
                 sL *= tr; sR *= tr;
             }
 
             float rel = (v.age < maxD) ? 1.0f : std::exp(-(v.age - maxD) * 14.0f);
-            float env = std::min(1.0f, v.age / 0.004f) * rel;
-            sumL += sL * env * v.vel * 0.94f;
-            sumR += sR * env * v.vel * 1.06f;
+            float env = std::min(1.0f, v.age / 0.003f) * rel;
+            float pL = 1.0f - std::max(0.0f, v.pan);
+            float pR = 1.0f + std::min(0.0f, v.pan);
+            sumL += sL * env * v.vel * pL;
+            sumR += sR * env * v.vel * pR;
         }
     }
 
@@ -688,9 +700,9 @@ private:
         auto& b = bassVoice_;
         if (!b.active) return 0.0f;
         b.age += invSr_;
-        if (b.age > b.dur + 0.16f) { b.active = false; return 0.0f; }
+        if (b.age > b.dur + 0.18f) { b.active = false; return 0.0f; }
 
-        b.curFreq += (b.targetFreq - b.curFreq) * (42.0f * invSr_);
+        b.curFreq += (b.targetFreq - b.curFreq) * (44.0f * invSr_);
         float dt = b.curFreq * invSr_;
         b.phase += dt; if (b.phase >= 1.0f) b.phase -= 1.0f;
 
@@ -701,26 +713,26 @@ private:
             b.samplePos += b.sampleInc;
             float mono = 0.5f * (sL + sR);
             float sub = std::sin(kTwoPi * b.phase);
-            if (b.preset == 1) { // Flatwound P-Bass: real attack + clean sub warmth
-                b.flt += 0.12f * (mono - b.flt);
-                s = b.flt * 0.75f + sub * 0.35f;
-            } else if (b.preset == 5) { // Muted Pick / City Pop Bass
-                s = mono * 0.85f + sub * 0.20f;
-            } else { // Bossa Acoustic (0) & Upright Contrabass (3)
-                b.flt += 0.20f * (mono - b.flt);
-                s = b.flt * 1.05f;
+            if (b.preset == 1) { // Flatwound P-Bass
+                b.flt += 0.16f * (mono - b.flt);
+                s = b.flt * 0.80f + sub * 0.28f;
+            } else if (b.preset == 5) { // City Pop Electric Bass
+                s = mono * 0.88f + sub * 0.18f;
+            } else { // Acoustic Upright / Sneaky Late-Night Upright
+                b.flt += 0.26f * (mono - b.flt);
+                s = b.flt * 0.96f + sub * 0.16f;
             }
         } else if (b.preset == 2) { // Warm Sub Sine / Dub
-            s = std::sin(kTwoPi * b.phase) * 0.85f + std::sin(kTwoPi * b.phase * 2.0f) * 0.10f;
-        } else { // Analog Moog/Juno Bass (clean PolyBLEP!)
+            s = std::sin(kTwoPi * b.phase) * 0.88f + std::sin(kTwoPi * b.phase * 2.0f) * 0.09f;
+        } else { // Analog Moog/Juno Bass
             float saw = (2.0f * b.phase - 1.0f) - polyBlep(b.phase, dt);
-            float cut = 0.04f + 0.10f * std::exp(-b.age * 7.0f);
+            float cut = 0.04f + 0.12f * std::exp(-b.age * 7.0f);
             b.flt += cut * (saw - b.flt);
             s = b.flt * 1.35f;
         }
 
         float rel = (b.age < b.dur) ? 1.0f : std::exp(-(b.age - b.dur) * 16.0f);
-        float env = std::min(1.0f, b.age / 0.008f) * rel;
+        float env = std::min(1.0f, b.age / 0.006f) * rel;
         return s * env * b.vel;
     }
 
@@ -728,103 +740,18 @@ private:
         for (auto& d : drumVoices_) {
             if (!d.active || !d.sample || !d.sample->valid()) { d.active = false; continue; }
             if (d.samplePos + 2.0 >= static_cast<double>(d.sample->L.size())) { d.active = false; continue; }
+            if (d.choking) {
+                d.chokeGain *= 0.992f;
+                if (d.chokeGain < 0.005f) { d.active = false; continue; }
+            }
             float sL = 0.0f, sR = 0.0f;
             readLinearSample(*d.sample, d.samplePos, sL, sR);
             d.samplePos += d.sampleInc;
             d.age += invSr_;
-            outL += sL * d.vel * (1.0f - std::max(0.0f, d.pan));
-            outR += sR * d.vel * (1.0f + std::min(0.0f, d.pan));
+            float g = d.vel * d.chokeGain;
+            outL += sL * g * (1.0f - std::max(0.0f, d.pan));
+            outR += sR * g * (1.0f + std::min(0.0f, d.pan));
         }
-    }
-
-    static DecodedSample decodeOgg(const void* data, int size, int rootMidi = 60) {
-        DecodedSample out;
-        out.rootMidi = rootMidi;
-        juce::OggVorbisAudioFormat ogg;
-        auto stream = std::make_unique<juce::MemoryInputStream>(data, static_cast<size_t>(size), false);
-        std::unique_ptr<juce::AudioFormatReader> reader(ogg.createReaderFor(stream.release(), true));
-        if (!reader || reader->lengthInSamples <= 0) return out;
-
-        int numSamples = static_cast<int>(reader->lengthInSamples);
-        juce::AudioBuffer<float> tmp(static_cast<int>(reader->numChannels), numSamples);
-        reader->read(&tmp, 0, numSamples, 0, true, true);
-
-        out.sampleRate = reader->sampleRate;
-        out.L.resize(static_cast<size_t>(numSamples));
-        out.R.resize(static_cast<size_t>(numSamples));
-        const float* ch0 = tmp.getReadPointer(0);
-        const float* ch1 = (tmp.getNumChannels() > 1) ? tmp.getReadPointer(1) : ch0;
-        std::copy(ch0, ch0 + numSamples, out.L.begin());
-        std::copy(ch1, ch1 + numSamples, out.R.begin());
-        return out;
-    }
-
-    void loadAllEmbeddedSamples() {
-        using namespace TapeChordAudio;
-
-        // 9 REAL CC0 Ambience Loops
-        atmosSamples_[ATMOS_OCEAN]  = decodeOgg(atmos_ocean_ogg,  atmos_ocean_oggSize);
-        atmosSamples_[ATMOS_RAIN]   = decodeOgg(atmos_rain_ogg,   atmos_rain_oggSize);
-        atmosSamples_[ATMOS_VINYL]  = decodeOgg(atmos_vinyl_ogg,  atmos_vinyl_oggSize);
-        atmosSamples_[ATMOS_RIVER]  = decodeOgg(atmos_river_ogg,  atmos_river_oggSize);
-        atmosSamples_[ATMOS_CAFE]   = decodeOgg(atmos_cafe_ogg,   atmos_cafe_oggSize);
-        atmosSamples_[ATMOS_FIRE]   = decodeOgg(atmos_fire_ogg,   atmos_fire_oggSize);
-        atmosSamples_[ATMOS_NIGHT]  = decodeOgg(atmos_night_ogg,  atmos_night_oggSize);
-        atmosSamples_[ATMOS_WIND]   = decodeOgg(atmos_wind_ogg,   atmos_wind_oggSize);
-        atmosSamples_[ATMOS_FOREST] = decodeOgg(atmos_forest_ogg, atmos_forest_oggSize);
-
-        // 13 REAL CC0 Drum, Latin & Foley One-Shots
-        drumSamples_[0]  = decodeOgg(drum_kick_ogg,       drum_kick_oggSize);
-        drumKickHouse_   = decodeOgg(drum_kick_house_ogg, drum_kick_house_oggSize);
-        drumSamples_[1]  = decodeOgg(drum_snare_ogg,      drum_snare_oggSize);
-        drumSamples_[2]  = decodeOgg(drum_rim_ogg,        drum_rim_oggSize);
-        drumSamples_[3]  = decodeOgg(drum_chh_ogg,        drum_chh_oggSize);
-        drumSamples_[4]  = decodeOgg(drum_ohh_ogg,        drum_ohh_oggSize);
-        drumSamples_[5]  = decodeOgg(drum_shaker_ogg,     drum_shaker_oggSize);
-        drumSamples_[6]  = decodeOgg(drum_bongo_ogg,      drum_bongo_oggSize);
-        drumSamples_[7]  = decodeOgg(drum_brush_ogg,      drum_brush_oggSize);
-        drumSamples_[8]  = decodeOgg(drum_snap_ogg,       drum_snap_oggSize);
-        drumSamples_[9]  = decodeOgg(drum_wood_ogg,       drum_wood_oggSize);
-        drumSamples_[10] = decodeOgg(drum_paper_ogg,      drum_paper_oggSize);
-        drumSamples_[11] = decodeOgg(drum_click_ogg,      drum_click_oggSize);
-
-        // 24 REAL CC0 Multi-Sampled Studio Instruments
-        rhodesSamples_ = {
-            decodeOgg(rhodes_45_ogg, rhodes_45_oggSize, 45),
-            decodeOgg(rhodes_55_ogg, rhodes_55_oggSize, 55),
-            decodeOgg(rhodes_62_ogg, rhodes_62_oggSize, 62),
-            decodeOgg(rhodes_71_ogg, rhodes_71_oggSize, 71)
-        };
-        pianoSamples_ = {
-            decodeOgg(piano_48_ogg, piano_48_oggSize, 48),
-            decodeOgg(piano_57_ogg, piano_57_oggSize, 57),
-            decodeOgg(piano_60_ogg, piano_60_oggSize, 60),
-            decodeOgg(piano_69_ogg, piano_69_oggSize, 69)
-        };
-        guitarSamples_ = {
-            decodeOgg(gtr_52_ogg, gtr_52_oggSize, 52),
-            decodeOgg(gtr_57_ogg, gtr_57_oggSize, 57),
-            decodeOgg(gtr_62_ogg, gtr_62_oggSize, 62),
-            decodeOgg(gtr_67_ogg, gtr_67_oggSize, 67)
-        };
-        bassSamples_ = {
-            decodeOgg(bass_39_ogg, bass_39_oggSize, 39),
-            decodeOgg(bass_43_ogg, bass_43_oggSize, 43),
-            decodeOgg(bass_46_ogg, bass_46_oggSize, 46),
-            decodeOgg(bass_50_ogg, bass_50_oggSize, 50)
-        };
-        kalimbaSamples_ = {
-            decodeOgg(kalimba_47_ogg, kalimba_47_oggSize, 47),
-            decodeOgg(kalimba_54_ogg, kalimba_54_oggSize, 54),
-            decodeOgg(kalimba_61_ogg, kalimba_61_oggSize, 61),
-            decodeOgg(kalimba_69_ogg, kalimba_69_oggSize, 69)
-        };
-        harpSamples_ = {
-            decodeOgg(harp_48_ogg, harp_48_oggSize, 48),
-            decodeOgg(harp_58_ogg, harp_58_oggSize, 58),
-            decodeOgg(harp_60_ogg, harp_60_oggSize, 60),
-            decodeOgg(harp_70_ogg, harp_70_oggSize, 70)
-        };
     }
 };
 

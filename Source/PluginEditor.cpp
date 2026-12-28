@@ -27,11 +27,16 @@ TapeChordAudioProcessorEditor::TapeChordAudioProcessorEditor(TapeChordAudioProce
     : AudioProcessorEditor(&p),
       processor_(p),
       quickKitBar_(p),
-      dragChords_(p, tapechord::ExportTarget::Chords, "DRAG Chords", false),
-      dragGuitar_(p, tapechord::ExportTarget::Guitar, "DRAG Guitar", false),
-      dragBass_(p, tapechord::ExportTarget::Bass, "DRAG Bass", false),
-      dragDrums_(p, tapechord::ExportTarget::Drums, "DRAG Drums", false),
-      dragAll_(p, tapechord::ExportTarget::All, "DRAG ALL (4 Tracks)", true),
+      dragChords_(p, tapechord::ExportTarget::Chords, "Chords", false),
+      dragGuitar_(p, tapechord::ExportTarget::Guitar, "Guitar", false),
+      dragBass_(p, tapechord::ExportTarget::Bass, "Bass", false),
+      dragDrums_(p, tapechord::ExportTarget::Drums, "Drums", false),
+      dragAll_(p, tapechord::ExportTarget::All, "ALL MIDI", true),
+      dragWavKeys_(p, tapechord::AudioExportTarget::Keys, "Keys", false),
+      dragWavGuitar_(p, tapechord::AudioExportTarget::Guitar, "Guitar", false),
+      dragWavBass_(p, tapechord::AudioExportTarget::Bass, "Bass", false),
+      dragWavDrums_(p, tapechord::AudioExportTarget::Drums, "Drums", false),
+      dragWavMix_(p, tapechord::AudioExportTarget::FullMix, "FULL MIX .wav", true),
       chordStrip_(p),
       drumGrid_(p)
 {
@@ -98,6 +103,8 @@ TapeChordAudioProcessorEditor::TapeChordAudioProcessorEditor(TapeChordAudioProce
 
     for (auto* h : { &dragChords_, &dragGuitar_, &dragBass_, &dragDrums_, &dragAll_ })
         content_.addAndMakeVisible(h);
+    for (auto* w : { &dragWavKeys_, &dragWavGuitar_, &dragWavBass_, &dragWavDrums_, &dragWavMix_ })
+        content_.addAndMakeVisible(w);
 
     // 5-Layer Mixer controls
     initCombo(keysPresetBox_, "keysPreset");
@@ -333,28 +340,28 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
 
     // Title, badges & subtitle
     g.setColour(ui::kText);
-    g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
-    g.drawText("TAPECHORD v2", 120, 15, 168, 25, juce::Justification::centredLeft);
+    g.setFont(juce::FontOptions(20.5f, juce::Font::bold));
+    g.drawText("TAPECHORD", 120, 15, 146, 25, juce::Justification::centredLeft);
 
-    // Pill: Real CC0 Samples
+    // Subtle Studio v3 Pill
     g.setColour(ui::kPrimaryTint);
-    g.fillRoundedRectangle(290.0f, 17.0f, 134.0f, 22.0f, 11.0f);
+    g.fillRoundedRectangle(268.0f, 17.0f, 82.0f, 22.0f, 11.0f);
     g.setColour(ui::kPrimary);
     g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
-    g.drawText("Real CC0 Samples", 290, 17, 134, 22, juce::Justification::centred);
+    g.drawText("Studio v3", 268, 17, 82, 22, juce::Justification::centred);
 
     // Pill: BAR X / Y
     g.setColour(ui::kSubCard);
-    g.fillRoundedRectangle(432.0f, 17.0f, 92.0f, 22.0f, 6.0f);
+    g.fillRoundedRectangle(358.0f, 17.0f, 94.0f, 22.0f, 6.0f);
     g.setColour(ui::kBorderDark);
-    g.drawRoundedRectangle(432.0f, 17.0f, 92.0f, 22.0f, 6.0f, 1.0f);
+    g.drawRoundedRectangle(358.0f, 17.0f, 94.0f, 22.0f, 6.0f, 1.0f);
     g.setColour(ui::kText);
     g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
-    g.drawText(barBadgeText_, 432, 17, 92, 22, juce::Justification::centred);
+    g.drawText(barBadgeText_, 358, 17, 94, 22, juce::Justification::centred);
 
     g.setColour(ui::kMuted);
     g.setFont(juce::FontOptions(12.4f));
-    g.drawText("4/8/16 Bars  |  19 Beat Kits  |  14 Keys  |  7 Guitars  |  6 Basses  |  12 Drums  |  9 Real Atmos",
+    g.drawText("19 Beat Kits  |  4/8/16 Bars  |  Multi-Velocity Studio Engine  |  MIDI + 24-bit FX WAV Drag & Drop",
                120, 42, 650, 18, juce::Justification::centredLeft);
 
     // Divider line 1
@@ -380,12 +387,16 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     g.setColour(ui::kBorder);
     g.drawHorizontalLine(154, 24.0f, static_cast<float>(W - 24));
 
-    g.setColour(ui::kText);
-    g.setFont(juce::FontOptions(13.2f, juce::Font::bold));
-    g.drawText("Native MIDI Drag & Drop (960 PPQ):", 24, 162, 260, 24, juce::Justification::centredLeft);
-    g.setColour(ui::kMuted);
-    g.setFont(juce::FontOptions(12.4f));
-    g.drawText("drag directly onto tracks in Ableton / Studio One", 282, 162, 336, 24, juce::Justification::centredLeft);
+    g.setColour(ui::kPrimary);
+    g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+    g.drawText("DRAG MIDI:", 24, 162, 86, 26, juce::Justification::centredLeft);
+
+    g.setColour(ui::kBorderDark);
+    g.drawVerticalLine(568, 162.0f, 188.0f);
+
+    g.setColour(juce::Colour(0xff0f766e));
+    g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+    g.drawText("DRAG AUDIO (FX WAV):", 580, 162, 166, 26, juce::Justification::centredLeft);
 
     // 2. FIVE LAYER MIXER CARDS
     const int mw = 244;
@@ -448,13 +459,13 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     g.drawText(swingText_, 408, 591, 40, 18, juce::Justification::centredLeft);
     g.drawText(pocketText_, 570, 591, 44, 18, juce::Justification::centredLeft);
 
-    // 5. RIGHT TOP: ATMOSPHERE & AMBIENT CARD
+    // 5. RIGHT TOP: ATMOSPHERE & AMBIENCE CARD
     constexpr int rx = 768;
     constexpr int rw = W - rx - 12; // 500
     drawCard(g, { rx, 306, rw, 204 });
     g.setColour(ui::kText);
     g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-    g.drawText("Atmosphere (9 Real CC0)", rx + 12, 313, 250, 22, juce::Justification::centredLeft);
+    g.drawText("Atmosphere & Ambience", rx + 12, 313, 250, 22, juce::Justification::centredLeft);
 
     // Slot A & Slot B sub-cards
     drawCard(g, { rx + 12, 342, rw - 24, 64 }, 8.0f, ui::kSubCard);
@@ -477,7 +488,7 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     g.setFont(juce::FontOptions(12.8f, juce::Font::bold));
     g.drawText(atmosToneText_, rx + rw - 72, 483, 58, 20, juce::Justification::centredRight);
 
-    // 6. RIGHT BOTTOM: ARTURIA-STYLE LO-FI / TAPE FX RACK (10 CARDS)
+    // 6. RIGHT BOTTOM: LO-FI / TAPE FX RACK (10 CARDS)
     drawCard(g, { rx, 518, rw, 332 });
     g.setColour(ui::kText);
     g.setFont(juce::FontOptions(15.0f, juce::Font::bold));
@@ -523,13 +534,19 @@ void TapeChordAudioProcessorEditor::layoutCanvas() {
     // Row 3 Quick Kit Pills
     quickKitBar_.setBounds(24, 120, W - 48, 30);
 
-    // Row 4 Native Drag & Drop MIDI Handles (right aligned)
+    // Row 4 Side-by-Side Native MIDI + 24-bit FX WAV Drag & Drop Handles
     int dy = 161, dh = 28;
-    dragAll_.setBounds(W - 206, dy, 182, dh);
-    dragDrums_.setBounds(W - 328, dy, 114, dh);
-    dragBass_.setBounds(W - 426, dy, 90, dh);
-    dragGuitar_.setBounds(W - 534, dy, 100, dh);
-    dragChords_.setBounds(W - 646, dy, 104, dh);
+    dragChords_.setBounds(114, dy, 80, dh);
+    dragGuitar_.setBounds(200, dy, 74, dh);
+    dragBass_.setBounds(280, dy, 66, dh);
+    dragDrums_.setBounds(352, dy, 76, dh);
+    dragAll_.setBounds(434, dy, 120, dh);
+
+    dragWavKeys_.setBounds(750, dy, 68, dh);
+    dragWavGuitar_.setBounds(824, dy, 72, dh);
+    dragWavBass_.setBounds(902, dy, 64, dh);
+    dragWavDrums_.setBounds(972, dy, 74, dh);
+    dragWavMix_.setBounds(1052, dy, 204, dh);
 
     // 2. Five Layer Mixer Cards
     const int mw = 244;

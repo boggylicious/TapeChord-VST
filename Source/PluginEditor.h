@@ -213,6 +213,54 @@ private:
     bool dragged_ = false;
 };
 
+// Native OS Drag & Drop 24-bit WAV Audio Loop Handle (with all 10 Tape FX baked in!)
+class AudioDragHandle : public juce::Component {
+public:
+    AudioDragHandle(TapeChordAudioProcessor& proc, tapechord::AudioExportTarget tgt, const juce::String& label, bool primary = false)
+        : processor_(proc), target_(tgt), label_(label), primary_(primary) {
+        setMouseCursor(juce::MouseCursor::DraggingHandCursor);
+    }
+
+    void paint(juce::Graphics& g) override {
+        auto r = getLocalBounds().toFloat().reduced(0.5f);
+        const juce::Colour accent(0xff0f766e);
+        auto bg = primary_ ? (hover_ ? accent.darker(0.10f) : accent)
+                           : (hover_ ? juce::Colour(0xffe6f4f1) : ui::kCard);
+        g.setColour(bg);
+        g.fillRoundedRectangle(r, 7.0f);
+        if (!primary_) {
+            g.setColour(accent.withAlpha(0.55f));
+            g.drawRoundedRectangle(r, 7.0f, 1.1f);
+        }
+        g.setColour(primary_ ? juce::Colours::white : accent.darker(0.15f));
+        g.setFont(juce::FontOptions(12.6f, primary_ ? juce::Font::bold : juce::Font::plain));
+        g.drawText(label_, r, juce::Justification::centred);
+    }
+
+    void mouseEnter(const juce::MouseEvent&) override { hover_ = true; repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { hover_ = false; repaint(); }
+    void mouseDown(const juce::MouseEvent&) override { dragged_ = false; }
+
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (!dragged_ && e.getDistanceFromDragStart() > 4) {
+            dragged_ = true;
+            auto wavFile = processor_.exportAudioForDrag(target_);
+            if (wavFile.existsAsFile()) {
+                juce::DragAndDropContainer::performExternalDragDropOfFiles(
+                    { wavFile.getFullPathName() }, false, this);
+            }
+        }
+    }
+
+private:
+    TapeChordAudioProcessor& processor_;
+    tapechord::AudioExportTarget target_;
+    juce::String label_;
+    bool primary_ = false;
+    bool hover_ = false;
+    bool dragged_ = false;
+};
+
 // Clean Light Cassette Reels Widget
 class CassetteReelWidget : public juce::Component {
 public:
@@ -526,8 +574,9 @@ private:
     juce::ComboBox kitBox_, keyBox_, scaleBox_, barsBox_;
     juce::Slider bpmSlider_, masterSlider_;
 
-    // 5 Native Drag & Drop MIDI Handles
+    // 5 Native Drag & Drop MIDI Handles + 5 Native Drag & Drop 24-bit WAV (FX baked) Handles
     MidiDragHandle dragChords_, dragGuitar_, dragBass_, dragDrums_, dragAll_;
+    AudioDragHandle dragWavKeys_, dragWavGuitar_, dragWavBass_, dragWavDrums_, dragWavMix_;
 
     // 5 Layer Mixer Cards
     juce::ComboBox keysPresetBox_, guitarPresetBox_, bassPresetBox_, drumStyleBox_;

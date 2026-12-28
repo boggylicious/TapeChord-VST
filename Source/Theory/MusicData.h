@@ -46,37 +46,37 @@ inline const std::array<const char*, kNumScales> kScaleNames = {
 };
 
 inline const std::array<const char*, kNumKeysPresets> kKeysPresetNames = {
-    "1977 Rhodes Stage 73 (Real)",
+    "1977 Rhodes Stage 73",
     "DX7 City Pop FM EP",
-    "Midnight Wurli EP",
-    "Sleepy Felt Piano (Steinway)",
-    "Cassette Rhodes Keys",
+    "Wurlitzer EP200",
+    "Una Corda Felt Piano",
+    "Hohner Pianet T",
     "Dusty House / Dub Organ",
     "Mello Tape Pad",
     "Rainy Cloud Strings",
     "Warm Juno Polysynth",
     "Kyoto Koto / Harp Pluck",
-    "Medieval Folk Harp (Real)",
-    "Kenyan Kalimba (Real)",
+    "Medieval Folk Harp",
+    "Kenyan Kalimba",
     "Cozy Felt Kalimba",
     "Nostalgic Music Box"
 };
 
 inline const std::array<const char*, kNumGuitarPresets> kGuitarPresetNames = {
-    "Bossa Nylon Classical",
+    "Bossa Warm Acoustic",
     "Clean Jazz Hollowbody",
     "Muted Neo-Soul Strat",
-    "Warm Bedroom Acoustic",
+    "Intimate Bedroom Acoustic",
     "Dreamy Tape Chorus Gtr",
     "Vintage Tremolo Guitar",
     "Plucky Jazz Mute"
 };
 
 inline const std::array<const char*, kNumBassPresets> kBassPresetNames = {
-    "Bossa Acoustic Bass (Real)",
+    "Bossa Acoustic Upright",
     "Flatwound P-Bass",
     "Warm Sub Sine / Dub",
-    "Upright Contrabass (Real)",
+    "Late-Night Sneaky Upright",
     "Analog Moog/Juno Bass",
     "Muted Pick / City Pop Bass"
 };
@@ -108,21 +108,21 @@ inline const std::array<const char*, kNumDrumStyles> kDrumStyleNames = {
     "Sleepy Study", "Cozy Bedroom Foley", "Ambient / Deep Sleep"
 };
 
-// 9 REAL CC0 STEREO FIELD RECORDINGS + Off
+// 9 Stereo Field Recordings + Off
 enum AtmosId : int {
     ATMOS_OCEAN = 0, ATMOS_RAIN, ATMOS_VINYL, ATMOS_RIVER, ATMOS_CAFE,
     ATMOS_FIRE, ATMOS_NIGHT, ATMOS_WIND, ATMOS_FOREST, ATMOS_OFF
 };
 inline const std::array<const char*, kNumAtmosTypes> kAtmosNames = {
-    "Ocean Coast Waves (Real)",
-    "Soft Rural Rain (Real)",
-    "Vinyl Crackle & Hiss (Real)",
-    "Mountain River Stream (Real)",
-    "Cozy Coffee Shop (Real)",
-    "Fireplace Campfire (Real)",
-    "Night Crickets (Real)",
-    "Gentle Breeze Wind (Real)",
-    "Forest Birds (Real)",
+    "Ocean Coast Waves",
+    "Soft Rural Rain",
+    "Vinyl Crackle & Hiss",
+    "Mountain River Stream",
+    "Cozy Coffee Shop",
+    "Fireplace Campfire",
+    "Night Crickets",
+    "Gentle Breeze Wind",
+    "Forest Birds",
     "Off"
 };
 
