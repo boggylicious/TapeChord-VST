@@ -17,11 +17,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure CMake (JUCE 8.0.9 Visual Studio 2022 x64)
+      - name: Configure CMake (JUCE 8.0.9 Visual Studio x64)
         shell: pwsh
         run: |
+          cmake --version
           cmake -B build -S . `
-            -G "Visual Studio 17 2022" -A x64 `
+            -A x64 `
             -DTAPECHORD_COPY_PLUGIN_AFTER_BUILD=OFF
 
       - name: Build TapeChord (VST3 + Standalone) & TapeChord FX (VST3)
@@ -29,7 +30,7 @@ jobs:
         run: |
           cmake --build build --config Release `
             --target TapeChord_VST3 TapeChord_Standalone TapeChordFX_VST3 `
-            -- /m /nologo
+            --parallel
 
       - name: Verify Binaries & Package TapeChord-Windows-x64.zip
         shell: pwsh
