@@ -37,7 +37,7 @@ struct SampleLibraryHelper {
             if (directLib.isDirectory() && directLib.getChildFile("Keys").isDirectory()) return directLib;
         }
 
-        // 2. macOS User Application Support
+        // 2. User Application Data (macOS ~/Library/Application Support & Windows %APPDATA%)
         auto userAppData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
         auto userLib = userAppData.getChildFile("Application Support")
                                   .getChildFile("Antigravity Audio")
@@ -49,11 +49,26 @@ struct SampleLibraryHelper {
                                      .getChildFile("Library");
         if (userLibAlt.isDirectory()) return userLibAlt;
 
-        // 3. macOS System Application Support (/Library/Application Support/Antigravity Audio/TapeChord/Library)
+        // 3. System / Common Application Data (Windows C:\ProgramData & macOS /Library)
+        auto commonAppData = juce::File::getSpecialLocation(juce::File::commonApplicationDataDirectory);
+        auto commonLib = commonAppData.getChildFile("Antigravity Audio")
+                                      .getChildFile("TapeChord")
+                                      .getChildFile("Library");
+        if (commonLib.isDirectory()) return commonLib;
+
+        // 4. macOS System Application Support (/Library/Application Support/Antigravity Audio/TapeChord/Library)
         juce::File sysLib("/Library/Application Support/Antigravity Audio/TapeChord/Library");
         if (sysLib.isDirectory()) return sysLib;
 
-        // 4. Linux / Dev fallback
+        // 5. Windows Common Files fallback (C:\Program Files\Common Files\Antigravity Audio\TapeChord\Library)
+        auto commonFiles = juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory)
+                               .getChildFile("Common Files")
+                               .getChildFile("Antigravity Audio")
+                               .getChildFile("TapeChord")
+                               .getChildFile("Library");
+        if (commonFiles.isDirectory()) return commonFiles;
+
+        // 6. Linux / Dev fallback
         juce::File devLib("/home/antigravity/LoFi-VST-Generator/TapeChord-VST/Library");
         if (devLib.isDirectory()) return devLib;
 

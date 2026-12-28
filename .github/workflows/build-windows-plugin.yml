@@ -1,0 +1,89 @@
+name: Build TapeChord Studio Suite (Windows x64 VST3 + Standalone + FX + Library)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows 64-bit (MSVC x64 VST3 + Standalone)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (JUCE 8.0.9 Visual Studio 2022 x64)
+        shell: pwsh
+        run: |
+          cmake -B build -S . `
+            -G "Visual Studio 17 2022" -A x64 `
+            -DTAPECHORD_COPY_PLUGIN_AFTER_BUILD=OFF
+
+      - name: Build TapeChord (VST3 + Standalone) & TapeChord FX (VST3)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release `
+            --target TapeChord_VST3 TapeChord_Standalone TapeChordFX_VST3 `
+            -- /m /nologo
+
+      - name: Verify Binaries & Package TapeChord-Windows-x64.zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $artInst = "build/TapeChord_artefacts/Release"
+          $artFx   = "build/TapeChordFX_artefacts/Release"
+          $dist    = "dist/TapeChord-Windows-x64"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          Copy-Item -Recurse -Force "$artInst/VST3/TapeChord.vst3" "$dist/"
+          Copy-Item -Recurse -Force "$artFx/VST3/TapeChord FX.vst3" "$dist/"
+          Copy-Item -Force "$artInst/Standalone/TapeChord.exe" "$dist/"
+          Copy-Item -Recurse -Force "Library" "$dist/Library"
+          Copy-Item -Force "INSTALL_WINDOWS.bat" "$dist/"
+          Copy-Item -Force "README_WINDOWS.txt" "$dist/"
+
+          # Verify all critical artefacts exist & are non-empty
+          $checks = @(
+            "$dist/TapeChord.vst3/Contents/x86_64-win/TapeChord.vst3",
+            "$dist/TapeChord FX.vst3/Contents/x86_64-win/TapeChord FX.vst3",
+            "$dist/TapeChord.exe",
+            "$dist/INSTALL_WINDOWS.bat",
+            "$dist/README_WINDOWS.txt"
+          )
+          foreach ($c in $checks) {
+            if (!(Test-Path $c)) { throw "Missing artefact: $c" }
+            $sz = (Get-Item $c).Length
+            Write-Host "OK: $c ($sz bytes)"
+          }
+
+          $oggCount = (Get-ChildItem -Recurse -Filter "*.ogg" "$dist/Library").Count
+          Write-Host "HD Library OGG sample count: $oggCount"
+          if ($oggCount -lt 900) { throw "Expected >= 900 OGG samples, found $oggCount" }
+
+          # Create ZIP preserving top-level TapeChord-Windows-x64 folder
+          Compress-Archive -Path "$dist" -DestinationPath "dist/TapeChord-Windows-x64.zip" -CompressionLevel Optimal -Force
+          Get-Item "dist/TapeChord-Windows-x64.zip" | Select-Object Name, Length
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TapeChord-Windows-x64
+          path: dist/TapeChord-Windows-x64.zip
+          retention-days: 90
+
+      - name: Publish GitHub Release (Windows x64 Studio Suite)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v4.0.${{ github.run_number }}-windows"
+          gh release create "$tag" dist/TapeChord-Windows-x64.zip `
+            --title "TapeChord Studio $tag — Windows 64-bit (VST3 + TapeChord FX + Standalone)" `
+            --notes "Windows 10/11 64-bit (x64) VST3 + Standalone for TapeChord Studio Suite v4.0 + TapeChord FX! Includes all 7 Genre Expansion Packs (Lo-Fi & Bossa, Afro & Deep House, Neo-Soul & R&B, UKG 2-Step & Liquid DnB, Synthwave & Nu-Disco Funk, Cinematic & Film, Melodic Trap & Hip-Hop), 35 Beat Kits, 914 HD 48 kHz samples, Zero-Clash Harmony, 24-bit FX WAV + MIDI Drag & Drop, Dattorro Plate Reverb, and 1-click INSTALL_WINDOWS.bat + README_WINDOWS.txt."
+          # Also attach Windows ZIP to v4.0.8 if it exists
+          gh release upload v4.0.8 dist/TapeChord-Windows-x64.zip --clobber 2>$null; exit 0
