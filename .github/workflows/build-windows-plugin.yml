@@ -1,4 +1,4 @@
-name: Build TapeChord Studio Suite (Windows x64 VST3 + Standalone + FX + Library)
+name: Build TapeChord Studio Suite (Windows x64 VST3 + Standalone + FX + Ultra Library)
 
 on:
   push:
@@ -16,6 +16,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Fetch Ultra Studio Lossless 48kHz FLAC Library
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (Test-Path "UltraLib") { Remove-Item -Recurse -Force "UltraLib" }
+          if (Test-Path "Library") { Remove-Item -Recurse -Force "Library" }
+          git clone --depth 1 --branch ultra-library-v5 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" UltraLib
+          Move-Item "UltraLib/Library" "Library"
+          Remove-Item -Recurse -Force UltraLib
+          $flacCount = (Get-ChildItem -Recurse -Filter "*.flac" "Library").Count
+          Write-Host "Ultra Studio FLAC sample count: $flacCount"
 
       - name: Configure CMake (JUCE 8.0.9 Visual Studio x64)
         shell: pwsh
@@ -44,11 +56,10 @@ jobs:
           Copy-Item -Recurse -Force "$artInst/VST3/TapeChord.vst3" "$dist/"
           Copy-Item -Recurse -Force "$artFx/VST3/TapeChord FX.vst3" "$dist/"
           Copy-Item -Force "$artInst/Standalone/TapeChord.exe" "$dist/"
-          Copy-Item -Recurse -Force "Library" "$dist/Library"
+          Move-Item "Library" "$dist/Library"
           Copy-Item -Force "INSTALL_WINDOWS.bat" "$dist/"
           Copy-Item -Force "README_WINDOWS.txt" "$dist/"
 
-          # Verify all critical artefacts exist & are non-empty
           $checks = @(
             "$dist/TapeChord.vst3/Contents/x86_64-win/TapeChord.vst3",
             "$dist/TapeChord FX.vst3/Contents/x86_64-win/TapeChord FX.vst3",
@@ -62,29 +73,20 @@ jobs:
             Write-Host "OK: $c ($sz bytes)"
           }
 
-          $oggCount = (Get-ChildItem -Recurse -Filter "*.ogg" "$dist/Library").Count
-          Write-Host "HD Library OGG sample count: $oggCount"
-          if ($oggCount -lt 900) { throw "Expected >= 900 OGG samples, found $oggCount" }
+          $flacCount = (Get-ChildItem -Recurse -Filter "*.flac" "$dist/Library").Count
+          Write-Host "Ultra Studio FLAC sample count: $flacCount"
+          if ($flacCount -lt 1000) { throw "Expected >= 1000 FLAC samples, found $flacCount" }
 
-          # Create ZIP preserving top-level TapeChord-Windows-x64 folder
-          Compress-Archive -Path "$dist" -DestinationPath "dist/TapeChord-Windows-x64.zip" -CompressionLevel Optimal -Force
+          # Fast native tar.exe ZIP (handles >1GB archives reliably & quickly!)
+          tar.exe -a -c -f dist/TapeChord-Windows-x64.zip -C dist TapeChord-Windows-x64
           Get-Item "dist/TapeChord-Windows-x64.zip" | Select-Object Name, Length
 
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TapeChord-Windows-x64
-          path: dist/TapeChord-Windows-x64.zip
-          retention-days: 90
-
-      - name: Publish GitHub Release (Windows x64 Studio Suite)
+      - name: Publish GitHub Release (Windows x64 Ultra Studio Suite)
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v4.0.${{ github.run_number }}-windows"
+          $tag = "v5.0.${{ github.run_number }}-windows"
           gh release create "$tag" dist/TapeChord-Windows-x64.zip `
-            --title "TapeChord Studio $tag — Windows 64-bit (VST3 + TapeChord FX + Standalone)" `
-            --notes "Windows 10/11 64-bit (x64) VST3 + Standalone for TapeChord Studio Suite v4.0 + TapeChord FX! Includes all 7 Genre Expansion Packs (Lo-Fi & Bossa, Afro & Deep House, Neo-Soul & R&B, UKG 2-Step & Liquid DnB, Synthwave & Nu-Disco Funk, Cinematic & Film, Melodic Trap & Hip-Hop), 35 Beat Kits, 914 HD 48 kHz samples, Zero-Clash Harmony, 24-bit FX WAV + MIDI Drag & Drop, Dattorro Plate Reverb, and 1-click INSTALL_WINDOWS.bat + README_WINDOWS.txt."
-          # Also attach Windows ZIP to v4.0.8 if it exists
-          gh release upload v4.0.8 dist/TapeChord-Windows-x64.zip --clobber 2>$null; exit 0
+            --title "TapeChord v5.0 Ultra Studio ($tag) — Pure Lo-Fi & Bossa Nova (Windows 64-bit)" `
+            --notes "Windows 10/11 64-bit (x64) VST3 + TapeChord FX + Standalone — Pure Lo-Fi & Bossa Nova Ultra Studio Edition! Includes Lossless 48 kHz FLAC Multi-Velocity Library, 4-point Cubic Hermite Engine, 4 Dedicated Channel Strips, Real-Time Chord Rolling & J Dilla Pocket, UserLibrary custom sample drop folder, and 1-click INSTALL_WINDOWS.bat + README_WINDOWS.txt."

@@ -64,23 +64,25 @@ public:
 
             for (const auto& ev : pat.keysEvents)
                 if (ev.bar == bar && ev.step == s16)
-                    offlineSynth.triggerKeys(ev.midi, ev.velocity, ev.durSteps * dur16, sp.keysPreset);
+                    offlineSynth.triggerKeys(ev.midi, ev.velocity, ev.durSteps * dur16, sp.keysPreset, std::max(0.0f, ev.offsetMs));
 
             for (const auto& ev : pat.guitarEvents)
                 if (ev.bar == bar && ev.step == s16)
-                    offlineSynth.triggerGuitar(ev.midi, ev.velocity, ev.durSteps * dur16, sp.guitarPreset);
+                    offlineSynth.triggerGuitar(ev.midi, ev.velocity, ev.durSteps * dur16, sp.guitarPreset, std::max(0.0f, ev.offsetMs));
 
             for (const auto& ev : pat.bassEvents)
                 if (ev.bar == bar && ev.step == s16)
-                    offlineSynth.triggerBass(ev.midi, ev.velocity, ev.durSteps * dur16, sp.bassPreset);
+                    offlineSynth.triggerBass(ev.midi, ev.velocity, ev.durSteps * dur16, sp.bassPreset, std::max(0.0f, ev.offsetMs));
 
             bool isTurn = ((bar + 1) % 4 == 0);
             for (int lane = 0; lane < kNumDrumLanes; ++lane) {
                 float v = pat.drumGrid[static_cast<size_t>(lane)][static_cast<size_t>(s16)];
                 if (isTurn && lane == 1 && s16 == 15 && v <= 0.01f && cfg.drumStyle != DSTYLE_HALFTIME) v = 0.34f;
                 if (isTurn && lane == 6 && s16 == 14 && v <= 0.01f && (cfg.drumStyle == DSTYLE_BOSSA || cfg.drumStyle == DSTYLE_MEDIEVAL)) v = 0.56f;
-                if (v > 0.01f)
-                    offlineSynth.triggerDrum(lane, v, sp.drumStyle, sp.fxDuck);
+                if (v > 0.01f) {
+                    float pocketMs = (lane == 1 || lane == 2) ? std::max(0.0f, cfg.snareLateMs) : 0.0f;
+                    offlineSynth.triggerDrum(lane, v, sp.drumStyle, sp.fxDuck, pocketMs);
+                }
             }
         };
 

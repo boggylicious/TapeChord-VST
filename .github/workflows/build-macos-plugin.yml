@@ -1,4 +1,4 @@
-name: Build TapeChord Studio Suite (macOS Universal VST3 + AU + FX + Library)
+name: Build TapeChord Studio Suite (macOS Universal VST3 + AU + FX + Ultra Library)
 
 on:
   push:
@@ -16,6 +16,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Fetch Ultra Studio Lossless 48kHz FLAC Library
+        run: |
+          rm -rf UltraLib Library
+          git clone --depth 1 --branch ultra-library-v5 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" UltraLib
+          mv UltraLib/Library ./Library
+          rm -rf UltraLib
+          echo "FLAC samples:" && find Library -name "*.flac" | wc -l
+          du -sh Library
 
       - name: Configure CMake (JUCE 8.0.9 Universal Binary)
         run: |
@@ -42,7 +51,7 @@ jobs:
           cp -R "$ART_INST/Standalone/TapeChord.app" "$DIST/"
           cp -R "$ART_FX/VST3/TapeChord FX.vst3" "$DIST/"
           cp -R "$ART_FX/AU/TapeChord FX.component" "$DIST/"
-          cp -R "Library" "$DIST/Library"
+          mv Library "$DIST/Library"
           cp INSTALL_PREBUILT_MAC.command "$DIST/"
           chmod +x "$DIST/INSTALL_PREBUILT_MAC.command"
 
@@ -51,9 +60,9 @@ jobs:
             codesign --force --deep --sign - "$DIST/$b"
           done
 
-          # Install HD Library + AU plugins temporarily on runner and run official Apple auval on BOTH!
+          # Install Ultra Studio Library + AU plugins temporarily on runner and run official Apple auval on BOTH!
           mkdir -p "$HOME/Library/Application Support/Antigravity Audio/TapeChord"
-          cp -R "$DIST/Library" "$HOME/Library/Application Support/Antigravity Audio/TapeChord/"
+          ln -s "$PWD/$DIST/Library" "$HOME/Library/Application Support/Antigravity Audio/TapeChord/Library"
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
           rm -rf "$HOME/Library/Audio/Plug-Ins/Components/TapeChord.component" "$HOME/Library/Audio/Plug-Ins/Components/TapeChord FX.component"
           cp -R "$DIST/TapeChord.component" "$HOME/Library/Audio/Plug-Ins/Components/"
@@ -76,18 +85,11 @@ jobs:
           (cd dist && ditto -c -k --sequesterRsrc --keepParent TapeChord-macOS-Universal TapeChord-macOS-Universal.zip)
           ls -lh dist/TapeChord-macOS-Universal.zip
 
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TapeChord-macOS-Universal
-          path: dist/TapeChord-macOS-Universal.zip
-          retention-days: 90
-
-      - name: Publish GitHub Release (latest macOS Studio Suite)
+      - name: Publish GitHub Release (macOS Ultra Studio Suite)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v4.0.${{ github.run_number }}"
+          TAG="v5.0.${{ github.run_number }}"
           gh release create "$TAG" dist/TapeChord-macOS-Universal.zip \
-            --title "TapeChord Studio $TAG — 7 Genre Expansion Packs + TapeChord FX (macOS Universal)" \
-            --notes "Universal Binary (Apple Silicon arm64 + Intel x86_64), BOTH TapeChord Instrument and TapeChord FX Audio Effect verified with Apple auval! 7 Expansion Packs (Lo-Fi & Bossa, Afro & Deep House, Neo-Soul & R&B, UKG 2-Step & Liquid DnB, Synthwave & Nu-Disco Funk, Cinematic & Film, Melodic Trap & Hip-Hop), 35 Beat Kits, 8 Studio Drum Kits, 18 Keys (incl. Studio Strings, CP80, Analog Synth, Rhodes, Wurli, Pianet, Felt Piano), 10 Basses (incl. Slap, 808 Glide, Reese, Afro Log-Drum), 24-bit FX WAV + MIDI Drag & Drop, Dattorro Plate Reverb, Zero-Clash Harmony Engine, and 2-second Mac installer."
+            --title "TapeChord v5.0 Ultra Studio ($TAG) — Pure Lo-Fi & Bossa Nova (macOS Universal)" \
+            --notes "Pure Lo-Fi & Bossa Nova Ultra Studio Edition! Universal Binary (Apple Silicon arm64 + Intel x86_64), BOTH TapeChord Instrument and TapeChord FX verified with Apple auval. Includes Lossless 48 kHz FLAC Multi-Velocity Studio Library (5-vel 1977 Rhodes MkI unlooped, Osiris Una Corda Felt Piano, Salamander 24-bit Yamaha C5 Grand, Wurlitzer 200A, CP80, Pianet T, Mello Tape Strings, Wood Marimba, Karoryfer Shinyguitar Jazz Archtop, Nylon Bossa Guitar, SneakyBass Upright, Black & Blue P-Bass, Rickenbacker 4001, 4x4 Velvet/MPC/Bossa Brush/Studio Drums + 9 Real Ambiences), 4-point Cubic Hermite Engine, 4 Dedicated Channel Strips, Real-Time Chord Rolling & J Dilla Pocket, UserLibrary custom sample drop folder, and instant APFS Mac installer."

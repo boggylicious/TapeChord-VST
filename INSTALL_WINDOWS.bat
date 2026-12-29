@@ -1,11 +1,11 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
-title TapeChord Studio Suite v4.0 — Windows Installer
+title TapeChord v5.0 Ultra Studio (Lo-Fi & Bossa) — Windows Installer
 
 echo.
 echo =======================================================================
-echo   TAPECHORD STUDIO SUITE v4.0 — Windows 64-bit Installer (VST3 + App)
-echo   7 Genre Expansion Packs + TapeChord FX + 914 HD 48kHz Studio Samples
+echo   TAPECHORD v5.0 ULTRA STUDIO — Windows 64-bit Installer (VST3 + App)
+echo   Pure Lo-Fi & Bossa Nova + Lossless 48kHz FLAC Multi-Velocity Library
 echo =======================================================================
 echo.
 
@@ -58,18 +58,21 @@ if exist "%SRC%\TapeChord FX.vst3" (
 )
 echo       OK: TapeChord.vst3 + TapeChord FX.vst3 instalate!
 
-echo [2/4] Instalare Librarie HD 48kHz (914 sample-uri stereo)...
-set "USER_LIB=%APPDATA%\Antigravity Audio\TapeChord\Library"
-if exist "%USER_LIB%" rmdir /s /q "%USER_LIB%"
-xcopy "%SRC%\Library" "%USER_LIB%\" /E /I /Y /Q >nul
+echo [2/4] Instalare Librarie Ultra Studio Lossless 48kHz FLAC...
+set "USER_CUSTOM=%APPDATA%\Antigravity Audio\TapeChord\UserLibrary"
+if not exist "%USER_CUSTOM%\Drums" mkdir "%USER_CUSTOM%\Drums"
+if not exist "%USER_CUSTOM%\Keys" mkdir "%USER_CUSTOM%\Keys"
 
 if "%IS_ADMIN%"=="1" (
     set "SYS_LIB=C:\ProgramData\Antigravity Audio\TapeChord\Library"
     if exist "!SYS_LIB!" rmdir /s /q "!SYS_LIB!"
     xcopy "%SRC%\Library" "!SYS_LIB!\" /E /I /Y /Q >nul
-    echo       OK: Librarie copiata in User + ProgramData!
+    echo       OK: Librarie instalata in !SYS_LIB!
 ) else (
-    echo       OK: Librarie copiata in %%APPDATA%%\Antigravity Audio\TapeChord\Library!
+    set "USER_LIB=%APPDATA%\Antigravity Audio\TapeChord\Library"
+    if exist "!USER_LIB!" rmdir /s /q "!USER_LIB!"
+    xcopy "%SRC%\Library" "!USER_LIB!\" /E /I /Y /Q >nul
+    echo       OK: Librarie instalata in !USER_LIB!
 )
 
 echo [3/4] Instalare aplicatie Standalone (TapeChord.exe)...

@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace tapechord {
@@ -14,8 +15,8 @@ struct DecodedSample {
     std::vector<float> L, R;
     double sampleRate = 48000.0;
     int rootMidi = 60;
-    int velLayer = 0; // 0 = soft, 1 = loud
-    int rrIndex = 0;  // 0 or 1
+    int velLayer = 0; // 0 = softest .. maxVel = loudest
+    int rrIndex = 0;  // 0..3
     bool valid() const { return !L.empty() && L.size() == R.size(); }
 };
 
@@ -26,7 +27,7 @@ struct SampleLibraryHelper {
             if (f.isDirectory()) return f;
         }
 
-        // 1. Inside plugin bundle Resources/Library
+        // 1. Inside plugin bundle Resources/Library or beside Standalone executable
         auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
         for (int up = 1; up <= 4; ++up) {
             auto dir = exe;
@@ -68,10 +69,29 @@ struct SampleLibraryHelper {
                                .getChildFile("Library");
         if (commonFiles.isDirectory()) return commonFiles;
 
-        // 6. Linux / Dev fallback
+        // 6. Local Ultra Studio dev build path
+        juce::File ultraDev("/tmp/UltraStudioLibrary");
+        if (ultraDev.isDirectory() && ultraDev.getChildFile("Keys").isDirectory()) return ultraDev;
+
+        // 7. Linux / Dev fallback
         juce::File devLib("/home/antigravity/LoFi-VST-Generator/TapeChord-VST/Library");
         if (devLib.isDirectory()) return devLib;
 
+        return {};
+    }
+
+    // Optional User Override folder (Users can drop custom WAV/FLAC drum hits or instrument banks here!)
+    static juce::File findUserLibraryDir() {
+        auto userAppData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+        auto macUser = userAppData.getChildFile("Application Support")
+                                  .getChildFile("Antigravity Audio")
+                                  .getChildFile("TapeChord")
+                                  .getChildFile("UserLibrary");
+        if (macUser.isDirectory()) return macUser;
+        auto winUser = userAppData.getChildFile("Antigravity Audio")
+                                  .getChildFile("TapeChord")
+                                  .getChildFile("UserLibrary");
+        if (winUser.isDirectory()) return winUser;
         return {};
     }
 
@@ -92,15 +112,19 @@ struct SampleLibraryHelper {
         out.rrIndex = rrIndex;
         if (!file.existsAsFile()) return out;
 
-        juce::OggVorbisAudioFormat ogg;
-        juce::WavAudioFormat wav;
         std::unique_ptr<juce::AudioFormatReader> reader;
-        if (file.hasFileExtension(".ogg"))
-            reader.reset(ogg.createReaderFor(new juce::FileInputStream(file), true));
-        else if (file.hasFileExtension(".wav"))
+        if (file.hasFileExtension(".flac")) {
+            juce::FlacAudioFormat flac;
+            reader.reset(flac.createReaderFor(new juce::FileInputStream(file), true));
+        } else if (file.hasFileExtension(".wav")) {
+            juce::WavAudioFormat wav;
             reader.reset(wav.createReaderFor(new juce::FileInputStream(file), true));
-        else
+        } else if (file.hasFileExtension(".ogg")) {
+            juce::OggVorbisAudioFormat ogg;
+            reader.reset(ogg.createReaderFor(new juce::FileInputStream(file), true));
+        } else {
             return out;
+        }
 
         out = readFromReader(reader.get(), rootMidi);
         out.velLayer = velLayer;
@@ -108,13 +132,38 @@ struct SampleLibraryHelper {
         return out;
     }
 
+    // Finds best audio file for a base stem (priority: .flac -> .wav -> .ogg)
+    static juce::File findAudioStem(const juce::File& dir, const juce::String& stem) {
+        if (!dir.isDirectory()) return {};
+        for (const char* ext : { ".flac", ".wav", ".ogg" }) {
+            auto f = dir.getChildFile(stem + ext);
+            if (f.existsAsFile()) return f;
+        }
+        return {};
+    }
+
     static std::vector<DecodedSample> loadKeyBank(const juce::File& bankDir) {
         std::vector<DecodedSample> bank;
         if (!bankDir.isDirectory()) return bank;
-        auto files = bankDir.findChildFiles(juce::File::findFiles, false, "*.ogg");
-        files.sort();
-        for (const auto& f : files) {
-            auto name = f.getFileNameWithoutExtension(); // e.g., n60_v0 or n60_v1_r0 or n40_r1
+
+        // Collect all .flac, .wav, .ogg files; if duplicate stem exists, prefer .flac > .wav > .ogg
+        std::unordered_map<std::string, juce::File> byStem;
+        for (const char* pattern : { "*.ogg", "*.wav", "*.flac" }) {
+            auto files = bankDir.findChildFiles(juce::File::findFiles, false, pattern);
+            files.sort();
+            for (const auto& f : files)
+                byStem[f.getFileNameWithoutExtension().toStdString()] = f;
+        }
+
+        std::vector<juce::File> chosen;
+        chosen.reserve(byStem.size());
+        for (auto& kv : byStem) chosen.push_back(kv.second);
+        std::sort(chosen.begin(), chosen.end(), [](const juce::File& a, const juce::File& b) {
+            return a.getFileName() < b.getFileName();
+        });
+
+        for (const auto& f : chosen) {
+            auto name = f.getFileNameWithoutExtension(); // e.g., n60_v0_r0 or n60_v4_r1
             if (!name.startsWithChar('n')) continue;
             auto tokens = juce::StringArray::fromTokens(name, "_", "");
             if (tokens.isEmpty()) continue;
@@ -130,21 +179,35 @@ struct SampleLibraryHelper {
         return bank;
     }
 
+    // Dynamic multi-velocity (up to 6+ layers!) + multi-RR (up to 4!) selection
     static const DecodedSample* pickVelocityAndRR(
-        const std::vector<DecodedSample>& bank, int midi, float vel, int rrToggle)
+        const std::vector<DecodedSample>& bank, int midi, float vel, int rrCounter)
     {
         if (bank.empty()) return nullptr;
-        int wantVel = (vel >= 0.62f) ? 1 : 0;
-        int wantRR = rrToggle & 1;
+
+        int maxVel = 0;
+        int maxRR = 0;
+        for (const auto& s : bank) {
+            if (!s.valid()) continue;
+            if (s.velLayer > maxVel) maxVel = s.velLayer;
+            if (s.rrIndex > maxRR) maxRR = s.rrIndex;
+        }
+
+        // Smooth musical velocity mapping across all available velocity layers (e.g., 0..4 for 5-layer Rhodes/Grand!)
+        float clampedVel = std::clamp(vel, 0.0f, 1.0f);
+        int wantVel = (maxVel > 0)
+            ? std::clamp(static_cast<int>(std::floor(clampedVel * static_cast<float>(maxVel + 1) * 0.999f)), 0, maxVel)
+            : 0;
+        int wantRR = (maxRR > 0) ? (rrCounter % (maxRR + 1)) : 0;
 
         const DecodedSample* best = nullptr;
         int bestScore = 999999;
         for (const auto& s : bank) {
             if (!s.valid()) continue;
             int pitchDist = std::abs(midi - s.rootMidi);
-            int score = pitchDist * 100
-                      + (s.velLayer == wantVel ? 0 : 25)
-                      + (s.rrIndex == wantRR ? 0 : 8);
+            int velDist = std::abs(wantVel - s.velLayer);
+            int rrDist = (s.rrIndex == wantRR) ? 0 : 1;
+            int score = pitchDist * 100 + velDist * 24 + rrDist * 6;
             if (score < bestScore) {
                 bestScore = score;
                 best = &s;

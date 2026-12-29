@@ -4,24 +4,24 @@ set -e
 cd "$(dirname "$0")"
 
 echo "============================================================"
-echo "   TAPECHORD v4.0 STUDIO (7 PACKS) + TAPECHORD FX — macOS"
+echo "   TAPECHORD v5.0 ULTRA STUDIO (Lo-Fi & Bossa) — macOS"
 echo "============================================================"
 echo ""
 
 # 1. Curata atributul de carantina Apple de pe fisierele descarcate
 xattr -cr . 2>/dev/null || true
 
-# 2. Instaleaza Libraria Audio HD (48kHz Multi-Velocity Studio Samples) + Plugin-uri in folderul USER
+# 2. Instaleaza Libraria Ultra Studio Lossless FLAC (48kHz) + Plugin-uri in folderul USER
 USER_VST3="$HOME/Library/Audio/Plug-Ins/VST3"
 USER_AU="$HOME/Library/Audio/Plug-Ins/Components"
 USER_LIB="$HOME/Library/Application Support/Antigravity Audio/TapeChord"
 APP_DIR="$HOME/Applications"
-mkdir -p "$USER_VST3" "$USER_AU" "$USER_LIB" "$APP_DIR"
+mkdir -p "$USER_VST3" "$USER_AU" "$USER_LIB" "$USER_LIB/UserLibrary/Drums" "$USER_LIB/UserLibrary/Keys" "$APP_DIR"
 
 if [ -d "Library" ]; then
     rm -rf "$USER_LIB/Library"
-    cp -R "Library" "$USER_LIB/"
-    echo "✅ User HD Library: $USER_LIB/Library"
+    cp -cR "Library" "$USER_LIB/" 2>/dev/null || cp -R "Library" "$USER_LIB/"
+    echo "✅ User Ultra Studio Library: $USER_LIB/Library"
 fi
 
 install_user_bundle() {
@@ -55,8 +55,8 @@ if sudo -v; then
 
     if [ -d "Library" ]; then
         sudo rm -rf "$SYS_LIB/Library"
-        sudo cp -R "Library" "$SYS_LIB/"
-        echo "✅ System HD Library: $SYS_LIB/Library"
+        sudo cp -cR "Library" "$SYS_LIB/" 2>/dev/null || sudo cp -R "Library" "$SYS_LIB/"
+        echo "✅ System Ultra Studio Library: $SYS_LIB/Library"
     fi
 
     install_sys_bundle() {

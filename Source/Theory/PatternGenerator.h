@@ -130,55 +130,100 @@ private:
         return dist(rng_);
     }
 
-    // Pre-validated, studio-grade piano/synth voicings — ZERO 1-semitone crunches!
+    // Pre-validated, studio-grade jazz/lo-fi/neo-soul piano voicings.
+    // Every single voicing has ZERO unintended 1-semitone crunches!
     static std::vector<std::vector<int>> getVoicingShapes(const std::string& q) {
         if (q == "maj7") {
-            return { { 0, 7, 11, 16 }, { 0, 4, 7, 11 }, { 4, 7, 11, 16 } };
+            return {
+                { 0, 7, 11, 16 },         // Open spread (R-5-7-3)
+                { 0, 4, 7, 11 },          // Warm root pos
+                { 4, 7, 11, 16 }          // Smooth 1st inv
+            };
         }
         if (q == "maj9") {
-            return { { 0, 7, 11, 14, 16 }, { 0, 4, 11, 14 }, { 4, 7, 11, 14, 19 } };
+            return {
+                { 0, 7, 11, 14, 16 },     // Lush Nujabes / Jobim spread (R-5-7-9-3)
+                { 0, 4, 11, 14 },         // Airy Bill Evans shell (R-3-7-9)
+                { 4, 7, 11, 14, 19 }      // Silky rootless gloss (3-5-7-9-5)
+            };
         }
         if (q == "6/9") {
-            return { { 0, 4, 9, 14, 19 }, { 0, 7, 9, 14, 16 }, { 4, 9, 14, 19 } };
+            return {
+                { 0, 4, 9, 14, 19 },      // Iconic Jobim Bossa 6/9
+                { 0, 7, 9, 14, 16 },      // Warm spread 6/9
+                { 4, 9, 14, 19 }          // Quartal shimmer
+            };
         }
         if (q == "m7") {
-            return { { 0, 7, 10, 15 }, { 0, 3, 7, 10 }, { 3, 7, 10, 15 } };
+            return {
+                { 0, 7, 10, 15 },         // Open chill minor 7
+                { 0, 3, 7, 10 },          // Classic warm minor 7
+                { 3, 7, 10, 15 }          // Smooth upper minor 7
+            };
         }
         if (q == "m9") {
-            return { { 0, 3, 7, 10, 14 }, { 0, 7, 10, 14, 19 }, { 3, 7, 10, 14 } };
+            return {
+                { 0, 3, 7, 10, 14 },      // Pure stacked 3rds (zero clash!)
+                { 0, 7, 10, 14, 19 },     // Dreamy wide open m9
+                { 3, 7, 10, 14 }          // Rootless Bill Evans m9
+            };
         }
         if (q == "m11") {
-            return { { 0, 3, 10, 14, 17 }, { 0, 7, 10, 14, 17 }, { 3, 10, 14, 17 } };
+            return {
+                { 0, 3, 10, 14, 17 },     // Robert Glasper / Neo-Soul m11 (zero clash!)
+                { 0, 7, 10, 14, 17 },     // Lush quartal m11
+                { 3, 10, 14, 17 }         // Floating upper m11
+            };
         }
         if (q == "9sus4") {
-            return { { 0, 5, 7, 10, 14 }, { 0, 7, 10, 14, 17 }, { 5, 10, 14, 19 } };
+            return {
+                { 0, 5, 7, 10, 14 },      // Silky J Dilla / City Pop dominant sus
+                { 0, 7, 10, 14, 17 },     // Open quartal 9sus4
+                { 5, 10, 14, 19 }         // Airy stacked 4ths/5ths
+            };
         }
         if (q == "13") {
-            return { { 0, 10, 14, 16, 21 }, { 4, 10, 14, 21 }, { 0, 4, 10, 14, 21 } };
+            return {
+                { 0, 10, 14, 16, 21 },    // Classic silky Bossa/Jazz 13 (R-b7-9-3-13)
+                { 4, 10, 14, 21 },        // Smooth rootless 13
+                { 0, 4, 10, 14, 21 }      // Full warm 13
+            };
         }
         if (q == "9") {
-            return { { 0, 4, 10, 14 }, { 0, 10, 14, 16 }, { 4, 7, 10, 14 } };
+            return {
+                { 0, 4, 10, 14 },         // Clean warm dom9
+                { 0, 10, 14, 16 },        // Spread dom9
+                { 4, 7, 10, 14 }          // Rootless dom9
+            };
         }
         if (q == "7") {
-            return { { 0, 4, 7, 10 }, { 0, 10, 16, 19 }, { 4, 7, 10, 12 } };
-        }
-        if (q == "add9") {
-            return { { 0, 7, 14, 16 }, { 0, 4, 7, 14 }, { 4, 7, 14, 19 } };
-        }
-        if (q == "m(add9)") {
-            return { { 0, 7, 14, 15 }, { 0, 3, 7, 14 }, { 3, 7, 14, 19 } };
+            return {
+                { 0, 4, 7, 10 },
+                { 0, 10, 16, 19 },
+                { 4, 7, 10, 12 }
+            };
         }
         if (q == "m7b5") {
-            return { { 0, 6, 10, 15 }, { 0, 3, 6, 10 }, { 3, 6, 10, 15 } };
+            return {
+                { 0, 6, 10, 15 },         // Warm open half-diminished (Bossa minor)
+                { 0, 3, 6, 10 },
+                { 3, 6, 10, 15 }
+            };
         }
-        return { { 0, 2, 7, 12 }, { 0, 7, 14, 19 }, { 0, 7, 12, 14 } };
+        // sus2
+        return {
+            { 0, 2, 7, 12 },
+            { 0, 7, 14, 19 },
+            { 0, 7, 12, 14 }
+        };
     }
 
-    // Mathematical clash guard: guarantees ZERO accidental 1-semitone clusters EVER!
+    // Mathematical clash guard: ensures ZERO accidental 1-semitone clusters ever occur!
     static std::vector<int> sanitizeVoicing(std::vector<int> notes) {
         std::sort(notes.begin(), notes.end());
         notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
 
+        // Shift whole voicing into sweet keyboard/Rhodes register (centroid around MIDI 60..66)
         if (!notes.empty()) {
             float avg = 0.0f;
             for (int n : notes) avg += static_cast<float>(n);
@@ -187,6 +232,7 @@ private:
             while (avg > 69.0f) { for (int& n : notes) n -= 12; avg -= 12.0f; }
         }
 
+        // Remove/separate any accidental 1-semitone clash
         for (size_t i = 0; i + 1 < notes.size();) {
             if (notes[i + 1] - notes[i] == 1) {
                 if (notes[i + 1] + 12 <= 82) {
@@ -204,89 +250,77 @@ private:
         return notes;
     }
 
-    // Curated, emotionally rich 8-bar progressions across ALL 14 scales & 7 Expansion Packs!
+    // Curated, emotionally rich, studio-tested 8-bar progressions for EVERY scale!
     static std::vector<std::vector<ChordSpec>> getScaleProgressions(int scaleId) {
         switch (scaleId) {
             case SCALE_BOSSA_MAJ:
                 return {
+                    // Classic Rio / Jobim sunlit progression
                     { {0,"maj9"}, {0,"6/9"}, {2,"13"}, {2,"9"}, {2,"m9"}, {7,"13"}, {0,"maj9"}, {7,"9sus4"} },
+                    // Dreamy Corcovado / Ipanema flavor
                     { {0,"maj9"}, {9,"m9"}, {2,"m9"}, {7,"13"}, {5,"maj9"}, {5,"m9"}, {4,"m7"}, {7,"9sus4"} },
+                    // Velvet Sunset Bossa
                     { {5,"maj9"}, {7,"13"}, {4,"m9"}, {9,"m9"}, {2,"m9"}, {7,"13"}, {0,"6/9"}, {2,"m9"} }
                 };
             case SCALE_BOSSA_MIN:
                 return {
+                    // Authentic Blue Bossa / Rio Midnight
                     { {0,"m9"}, {0,"m11"}, {5,"m9"}, {5,"m11"}, {2,"m7b5"}, {7,"9sus4"}, {0,"m9"}, {7,"13"} },
+                    // Romantic Bossa Minor
                     { {0,"m9"}, {8,"maj9"}, {5,"m9"}, {10,"13"}, {3,"maj9"}, {8,"6/9"}, {2,"m7b5"}, {7,"9sus4"} }
                 };
             case SCALE_CITYPOP:
                 return {
+                    // Iconic Royal Road (IV - V - iii - vi) Tatsuro / Plastic Love
                     { {5,"maj9"}, {7,"9sus4"}, {4,"m9"}, {9,"m9"}, {2,"m9"}, {7,"13"}, {0,"maj9"}, {0,"6/9"} },
+                    // Midnight Tokyo Drive
                     { {5,"maj9"}, {7,"13"}, {9,"m9"}, {4,"m9"}, {5,"maj9"}, {5,"m9"}, {4,"m9"}, {7,"9sus4"} },
+                    // Neon Shibuya Groove
                     { {2,"m9"}, {7,"13"}, {0,"maj9"}, {9,"m9"}, {5,"maj9"}, {7,"9sus4"}, {4,"m9"}, {9,"m11"} }
                 };
             case SCALE_KYOTO:
                 return {
+                    // Nujabes / Studio Ghibli nostalgic pentatonic warmth
                     { {5,"maj9"}, {7,"sus2"}, {9,"m11"}, {4,"m9"}, {5,"6/9"}, {0,"maj9"}, {2,"m9"}, {7,"sus2"} },
-                    { {9,"m11"}, {5,"maj9"}, {0,"6/9"}, {7,"sus2"}, {2,"m9"}, {4,"m7"}, {5,"maj9"}, {7,"9sus4"} }
+                    { {9,"m11"}, {5,"maj9"}, {0,"6/9"}, {7,"sus2"}, {2,"m9"}, {4,"m7"}, {5,"maj9"}, {7,"9sus4"} },
+                    { {0,"maj9"}, {7,"sus2"}, {9,"m9"}, {5,"maj9"}, {2,"m9"}, {4,"m7"}, {5,"6/9"}, {7,"sus2"} }
                 };
             case SCALE_MEDIEVAL:
                 return {
+                    // Warm Modal Tavern / Acoustic Fantasy
                     { {0,"m7"}, {10,"sus2"}, {8,"maj7"}, {7,"m7"}, {0,"m9"}, {5,"sus2"}, {10,"6/9"}, {7,"sus2"} },
                     { {0,"m9"}, {3,"maj7"}, {10,"sus2"}, {5,"m7"}, {0,"m7"}, {10,"maj7"}, {8,"maj7"}, {7,"m7"} }
                 };
-            case SCALE_AFRO_HOUSE:
-                return {
-                    // Hypnotic Tulum / Black Coffee / Keinemusik lush organic house
-                    { {0,"m11"}, {0,"m9"}, {8,"maj9"}, {10,"9sus4"}, {0,"m11"}, {5,"m9"}, {8,"maj9"}, {7,"m7"} },
-                    { {0,"m9"}, {3,"maj9"}, {10,"6/9"}, {5,"m11"}, {0,"m9"}, {8,"maj9"}, {10,"9sus4"}, {0,"m11"} },
-                    { {5,"m11"}, {0,"m9"}, {8,"maj9"}, {10,"sus2"}, {5,"m9"}, {3,"maj9"}, {10,"9sus4"}, {0,"m9"} }
-                };
-            case SCALE_NEOSOUL_GOSPEL:
-                return {
-                    // Robert Glasper / Erykah Badu / D'Angelo velvety passing-chord progressions
-                    { {5,"maj9"}, {4,"m9"}, {2,"m11"}, {7,"13"}, {0,"maj9"}, {9,"m11"}, {2,"m9"}, {7,"9sus4"} },
-                    { {2,"m11"}, {7,"13"}, {4,"m9"}, {9,"m11"}, {5,"maj9"}, {10,"13"}, {4,"m9"}, {7,"9sus4"} },
-                    { {0,"m11"}, {5,"9"}, {8,"maj9"}, {10,"13"}, {3,"maj9"}, {5,"m11"}, {2,"m9"}, {7,"9sus4"} }
-                };
-            case SCALE_SYNTHWAVE_80S:
-                return {
-                    // Iconic 80s Outrun / Midnight / Kavinsky neon nostalgia
-                    { {0,"m9"}, {8,"maj9"}, {3,"add9"}, {10,"sus2"}, {5,"m9"}, {8,"maj9"}, {10,"9sus4"}, {0,"m9"} },
-                    { {8,"maj9"}, {10,"add9"}, {0,"m9"}, {0,"m11"}, {8,"maj9"}, {10,"sus2"}, {3,"maj9"}, {7,"m7"} },
-                    { {0,"m9"}, {5,"m9"}, {8,"maj9"}, {10,"sus2"}, {0,"m9"}, {3,"maj9"}, {5,"m9"}, {10,"9sus4"} }
-                };
-            case SCALE_DARK_TRAP:
-                return {
-                    // Moody Metro Boomin / Drake / Cloud Melodic Trap (clean, hypnotic, zero cheese!)
-                    { {0,"m9"}, {0,"m7"}, {8,"maj7"}, {7,"m7"}, {0,"m9"}, {5,"m9"}, {8,"maj7"}, {10,"sus2"} },
-                    { {0,"m7"}, {8,"maj9"}, {5,"m9"}, {7,"m7"}, {0,"m9"}, {8,"maj7"}, {3,"maj7"}, {7,"m7"} },
-                    { {0,"m9"}, {10,"sus2"}, {8,"maj9"}, {5,"m9"}, {0,"m7"}, {8,"maj7"}, {5,"m7"}, {7,"m7"} }
-                };
             case SCALE_MINOR:
                 return {
+                    // Sad Rainy Lo-Fi / Late Night R&B
                     { {0,"m9"}, {8,"maj9"}, {3,"maj9"}, {10,"9sus4"}, {5,"m9"}, {8,"maj9"}, {7,"m7"}, {0,"m11"} },
                     { {0,"m11"}, {5,"m9"}, {8,"maj9"}, {7,"m7"}, {0,"m9"}, {3,"maj9"}, {5,"m9"}, {10,"9sus4"} },
                     { {8,"maj9"}, {10,"9sus4"}, {0,"m9"}, {3,"maj9"}, {5,"m9"}, {10,"13"}, {8,"maj9"}, {7,"m7"} }
                 };
             case SCALE_MAJOR:
                 return {
+                    // Warm Chillhop / Bedroom Pop / Study Sunset
                     { {2,"m9"}, {7,"13"}, {0,"maj9"}, {9,"m9"}, {5,"maj9"}, {4,"m9"}, {2,"m9"}, {7,"9sus4"} },
                     { {0,"maj9"}, {9,"m9"}, {5,"maj9"}, {7,"9sus4"}, {4,"m9"}, {9,"m11"}, {2,"m9"}, {7,"13"} },
                     { {5,"maj9"}, {4,"m9"}, {2,"m9"}, {0,"maj9"}, {9,"m9"}, {5,"6/9"}, {2,"m9"}, {7,"9sus4"} }
                 };
             case SCALE_LYDIAN:
                 return {
+                    // Dreamy Ambient Cloud / Deep Sleep
                     { {0,"maj9"}, {2,"6/9"}, {0,"maj9"}, {11,"m7"}, {0,"maj9"}, {2,"9sus4"}, {9,"m9"}, {0,"6/9"} },
                     { {0,"maj9"}, {7,"maj9"}, {2,"6/9"}, {9,"m9"}, {0,"maj9"}, {4,"m9"}, {2,"sus2"}, {0,"maj9"} }
                 };
             case SCALE_MIXOLYDIAN:
                 return {
+                    // Dub Reggae / Chill Groove
                     { {0,"6/9"}, {10,"maj9"}, {5,"maj9"}, {0,"6/9"}, {2,"m9"}, {10,"maj9"}, {5,"maj9"}, {7,"9sus4"} },
                     { {0,"9sus4"}, {5,"maj9"}, {10,"maj9"}, {7,"m7"}, {0,"6/9"}, {9,"m7"}, {5,"maj9"}, {10,"6/9"} }
                 };
             case SCALE_DORIAN:
             default:
                 return {
+                    // J Dilla / Neo-Soul / Midnight NYC Dorian
                     { {0,"m9"}, {5,"13"}, {0,"m11"}, {10,"maj9"}, {5,"9"}, {3,"maj9"}, {2,"m9"}, {7,"9sus4"} },
                     { {0,"m9"}, {9,"m7"}, {5,"13"}, {10,"maj9"}, {0,"m11"}, {3,"maj9"}, {5,"9"}, {7,"9sus4"} },
                     { {2,"m9"}, {7,"13"}, {0,"m9"}, {5,"13"}, {3,"maj9"}, {5,"9"}, {2,"m9"}, {10,"maj9"} }
@@ -325,7 +359,7 @@ private:
         const auto& shape = shapes[static_cast<size_t>(std::clamp(shapeIdx, 0, static_cast<int>(shapes.size()) - 1))];
 
         std::vector<int> voiced;
-        int baseOct = (rootPc >= 7) ? 48 : 52;
+        int baseOct = (rootPc >= 7) ? 48 : 52; // keep voicings comfortably centered!
         int baseRoot = (baseOct / 12) * 12 + rootPc;
         for (int iv : shape) voiced.push_back(baseRoot + iv);
         voiced = sanitizeVoicing(std::move(voiced));
@@ -344,6 +378,8 @@ private:
         return cb;
     }
 
+    // True musical voice leading: picks the smoothest pre-validated voicing shape & octave
+    // WITHOUT ever tearing apart individual chord intervals!
     static void voiceLead(std::vector<ChordBar>& chords) {
         auto avgNote = [](const std::vector<int>& v) {
             if (v.empty()) return 62.0f;
@@ -373,6 +409,7 @@ private:
 
                     float cAvg = avgNote(cand);
                     int cTop = cand.back();
+                    // Prefer gentle centroid movement + smooth melody top-note motion
                     float cost = std::abs(cAvg - prevAvg) * 1.4f
                                + std::abs(static_cast<float>(cTop - prevTop)) * 0.8f
                                + std::abs(cAvg - 62.0f) * 0.25f;
@@ -407,16 +444,13 @@ private:
             }
         }
 
-        // Smooth musical turnaround (V13 or V9sus4 — skip on dark trap / medieval / lydian to preserve vibe!)
-        if (cfg.turnarounds && nBars >= 4
-            && cfg.scale != SCALE_MEDIEVAL && cfg.scale != SCALE_LYDIAN && cfg.scale != SCALE_DARK_TRAP)
-        {
+        // Smooth, musical turnaround on last bar (ONLY silky V9sus4 or V13 — NEVER harsh 7b9!)
+        if (cfg.turnarounds && nBars >= 4 && cfg.scale != SCALE_MEDIEVAL && cfg.scale != SCALE_LYDIAN) {
             size_t last = static_cast<size_t>(nBars - 1);
-            if (!res[last].locked && randFloat(0.f, 1.f) < 0.62f) {
+            if (!res[last].locked && randFloat(0.f, 1.f) < 0.65f) {
                 int targetPc = res[0].rootPc;
                 int domSemi = ((targetPc + 7 - cfg.key) % 12 + 12) % 12;
-                const char* turnQ = (cfg.scale == SCALE_BOSSA_MAJ || cfg.scale == SCALE_MAJOR || cfg.scale == SCALE_NEOSOUL_GOSPEL)
-                    ? "13" : "9sus4";
+                const char* turnQ = (cfg.scale == SCALE_BOSSA_MAJ || cfg.scale == SCALE_MAJOR) ? "13" : "9sus4";
                 res[last] = buildChordFromSpec(cfg.key, domSemi, turnQ, cfg.spice);
             }
         }
@@ -426,53 +460,35 @@ private:
     }
 
     std::vector<NoteEvent> generateKeysEvents(const PatternConfig& cfg, const std::vector<ChordBar>& chords) {
-        std::vector<NoteEvent> ev;
-
-        // Special 80s Synthwave / Melodic House rolling 8th-note arpeggiator!
-        if (cfg.keysRhythm == KRHY_SYNTH_ARP) {
-            for (int bar = 0; bar < static_cast<int>(chords.size()); ++bar) {
-                const auto& ch = chords[static_cast<size_t>(bar)];
-                if (ch.notes.empty()) continue;
-                // Warm sustained pad root/5th on beat 1 + shimmering 8th-note chord arp!
-                ev.push_back({ bar, 0, ch.notes.front(), 0.62f, 14.5f, 0.0f });
-                if (ch.notes.size() > 1) ev.push_back({ bar, 0, ch.notes[1], 0.56f, 14.5f, 4.0f });
-                for (int i = 0; i < 8; ++i) {
-                    size_t ni = static_cast<size_t>(i) % ch.notes.size();
-                    int m = ch.notes[ni] + ((i >= static_cast<int>(ch.notes.size())) ? 12 : 0);
-                    if (m > 84) m -= 12;
-                    float v = ((i % 2 == 0) ? 0.72f : 0.54f) * randFloat(0.92f, 1.06f);
-                    ev.push_back({ bar, i * 2, m, std::clamp(v, 0.1f, 1.0f), 1.75f, randFloat(-1.5f, 2.5f) });
-                }
-            }
-            return ev;
-        }
-
         struct Hit { int s; float dur; float vel; };
         std::vector<Hit> hits;
         switch (cfg.keysRhythm) {
-            case KRHY_BOSSA:       hits = { {0, 5.5f, 0.72f}, {6, 5.5f, 0.56f}, {12, 3.5f, 0.52f} }; break;
-            case KRHY_SKANK:       hits = { {2, 1.1f, 0.68f}, {6, 1.1f, 0.66f}, {10, 1.1f, 0.68f}, {14, 1.1f, 0.64f} }; break;
-            case KRHY_LAZY:        hits = { {0, 9.5f, 0.74f}, {10, 5.2f, 0.54f} }; break;
-            case KRHY_CHOP:        hits = { {0, 3.0f, 0.76f}, {6, 2.2f, 0.60f}, {10, 3.2f, 0.66f} }; break;
-            case KRHY_HOUSE_STABS: hits = { {0, 2.4f, 0.78f}, {3, 2.0f, 0.64f}, {6, 2.6f, 0.72f}, {11, 2.0f, 0.58f}, {14, 1.8f, 0.64f} }; break;
-            case KRHY_LIQUID_FLOAT:hits = { {0, 6.2f, 0.72f}, {6, 4.2f, 0.58f}, {11, 4.2f, 0.62f} }; break;
+            case KRHY_BOSSA: hits = { {0, 5.5f, 0.72f}, {6, 5.5f, 0.56f}, {12, 3.5f, 0.52f} }; break;
+            case KRHY_SKANK: hits = { {2, 1.1f, 0.68f}, {6, 1.1f, 0.66f}, {10, 1.1f, 0.68f}, {14, 1.1f, 0.64f} }; break;
+            case KRHY_LAZY:  hits = { {0, 9.5f, 0.74f}, {10, 5.2f, 0.54f} }; break;
+            case KRHY_CHOP:  hits = { {0, 3.0f, 0.76f}, {6, 2.2f, 0.60f}, {10, 3.2f, 0.66f} }; break;
             case KRHY_SUSTAINED:
-            default:               hits = { {0, 14.8f, 0.74f} }; break;
+            default:         hits = { {0, 14.8f, 0.74f} }; break;
         }
 
+        std::vector<NoteEvent> ev;
+        const float strum = std::max(10.0f, cfg.strumMs);
         for (int bar = 0; bar < static_cast<int>(chords.size()); ++bar) {
             const auto& ch = chords[static_cast<size_t>(bar)];
             for (const auto& h : hits) {
                 for (size_t ni = 0; ni < ch.notes.size(); ++ni) {
-                    float v = (ni + 1 == ch.notes.size() ? h.vel * 1.06f : h.vel) * randFloat(0.92f, 1.05f);
-                    ev.push_back({ bar, h.s, ch.notes[ni], std::clamp(v, 0.1f, 1.0f), h.dur,
-                                   static_cast<float>(ni) * cfg.strumMs + randFloat(-2.0f, 4.0f) });
+                    // Musical hand dynamics: top melody voice shines, root grounds warmly, inner harmony hugs softly
+                    float voiceShape = (ni + 1 == ch.notes.size()) ? 1.10f : (ni == 0 ? 0.96f : 0.88f);
+                    float v = h.vel * voiceShape * randFloat(0.90f, 1.06f);
+                    float offset = static_cast<float>(ni) * strum + randFloat(0.0f, 5.5f);
+                    ev.push_back({ bar, h.s, ch.notes[ni], std::clamp(v, 0.14f, 0.98f), h.dur, offset });
                 }
             }
         }
         return ev;
     }
 
+    // Dedicated guitar-friendly 4-note fretboard voicing (52..76, zero muddy low clusters!)
     static std::vector<int> makeGuitarVoicing(const ChordBar& ch) {
         std::vector<int> gNotes;
         for (int n : ch.notes) {
@@ -492,18 +508,7 @@ private:
             auto gNotes = makeGuitarVoicing(chords[static_cast<size_t>(bar)]);
             if (gNotes.empty()) continue;
 
-            if (cfg.guitarMode == GMODE_FUNK_CHANK) {
-                // Iconic Nile Rodgers / Chic / Nu-Disco crisp 16th-note syncopated funk guitar!
-                const std::array<std::pair<int, float>, 7> chanks = {{
-                    {0, 0.72f}, {2, 0.42f}, {3, 0.68f}, {6, 0.64f}, {10, 0.74f}, {12, 0.48f}, {14, 0.66f}
-                }};
-                for (const auto& [st, vel] : chanks) {
-                    for (size_t ni = 0; ni < gNotes.size(); ++ni) {
-                        ev.push_back({ bar, st, gNotes[ni], vel * randFloat(0.92f, 1.08f), 0.75f,
-                                       static_cast<float>(ni) * 5.0f });
-                    }
-                }
-            } else if (cfg.guitarMode == GMODE_BOSSA) {
+            if (cfg.guitarMode == GMODE_BOSSA) {
                 const int steps[5] = { 0, 3, 6, 10, 12 };
                 for (int idx = 0; idx < 5; ++idx) {
                     float baseV = (idx == 0 || idx == 2) ? 0.68f : 0.52f;
@@ -566,39 +571,17 @@ private:
             int oct = (root + 12 <= 58) ? (root + 12) : root;
             int nextRoot = chords[static_cast<size_t>(bar + 1) % chords.size()].bassNote;
 
-            if (cfg.bassStyle == BSTYLE_AFRO_LOG) {
-                // Iconic Amapiano / Afro House syncopated rolling log-drum bass!
-                ev.push_back({ bar, 0, root, 0.88f, 2.4f, 0.0f });
-                ev.push_back({ bar, 3, root, 0.72f, 1.6f, 0.0f });
-                ev.push_back({ bar, 6, fifth, 0.80f, 2.2f, 0.0f });
-                ev.push_back({ bar, 10, root, 0.84f, 2.0f, 0.0f });
-                ev.push_back({ bar, 13, oct, 0.68f, 1.4f, 0.0f });
-                ev.push_back({ bar, 14, fifth, 0.76f, 1.6f, 0.0f });
-            } else if (cfg.bassStyle == BSTYLE_SYNTH_8THS) {
-                // Classic 80s Outrun / Synthwave driving pumping 8th-note bass!
-                for (int s = 0; s < 16; s += 2) {
-                    int n = (s == 14) ? fifth : ((s % 4 == 2) ? oct : root);
-                    float v = (s % 4 == 0) ? 0.86f : 0.72f;
-                    ev.push_back({ bar, s, n, v, 1.7f, 0.0f });
-                }
-            } else if (cfg.bassStyle == BSTYLE_TRAP_808) {
-                // Modern Trap 808 Sub Glide & Liquid DnB sustained rolling sub!
-                ev.push_back({ bar, 0, root, 0.92f, 5.5f, 0.0f });
-                ev.push_back({ bar, 6, root, 0.76f, 3.2f, 0.0f });
-                ev.push_back({ bar, 10, fifth, 0.86f, 3.6f, 0.0f });
-                if (randFloat(0.f, 1.f) < 0.60f)
-                    ev.push_back({ bar, 14, oct, 0.78f, 1.8f, 0.0f });
-            } else if (cfg.bassStyle == BSTYLE_BOSSA) {
+            if (cfg.bassStyle == BSTYLE_BOSSA) {
                 ev.push_back({ bar, 0, root, 0.84f, 5.5f, 0.0f });
                 ev.push_back({ bar, 6, fifth, 0.64f, 1.8f, 2.0f });
                 ev.push_back({ bar, 8, fifth, 0.76f, 5.5f, 0.0f });
                 ev.push_back({ bar, 14, (randFloat(0.f, 1.f) < 0.65f ? nextRoot - 1 : root), 0.62f, 1.8f, 2.0f });
             } else if (cfg.bassStyle == BSTYLE_HOUSE) {
                 ev.push_back({ bar, 0, root, 0.86f, 2.2f, 0.0f });
-                ev.push_back({ bar, 3, oct, 0.68f, 1.8f, 0.0f });
-                ev.push_back({ bar, 6, root, 0.78f, 2.0f, 0.0f });
-                ev.push_back({ bar, 10, oct, 0.72f, 2.0f, 0.0f });
-                ev.push_back({ bar, 14, fifth, 0.72f, 1.8f, 0.0f });
+                ev.push_back({ bar, 3, oct, 0.64f, 1.8f, 0.0f });
+                ev.push_back({ bar, 6, root, 0.76f, 2.0f, 0.0f });
+                ev.push_back({ bar, 10, oct, 0.68f, 2.0f, 0.0f });
+                ev.push_back({ bar, 14, fifth, 0.70f, 1.8f, 0.0f });
             } else if (cfg.bassStyle == BSTYLE_DUB) {
                 ev.push_back({ bar, 0, root, 0.88f, 4.5f, 0.0f });
                 ev.push_back({ bar, 6, root, 0.66f, 1.8f, 0.0f });
@@ -632,69 +615,6 @@ private:
         const float foley = std::clamp(cfg.foleyDensity / 100.0f, 0.0f, 1.0f);
 
         switch (cfg.drumStyle) {
-            case DSTYLE_AFRO_HOUSE:
-                // 4-on-the-floor deep kick + hypnotic 16th shakers + syncopated afro congas/claves!
-                for (int s : {0, 4, 8, 12}) g[0][static_cast<size_t>(s)] = 0.94f;
-                for (int s = 0; s < 16; ++s) g[5][static_cast<size_t>(s)] = (s % 4 == 2) ? 0.62f : ((s % 2 == 0) ? 0.40f : 0.26f);
-                g[2][0] = 0.56f; g[2][3] = 0.66f; g[2][6] = 0.60f; g[2][10] = 0.64f; g[2][12] = 0.52f;
-                g[6][2] = 0.58f; g[6][7] = 0.68f; g[6][11] = 0.64f; g[6][14] = 0.72f;
-                g[4][2] = 0.48f; g[4][10] = 0.50f;
-                g[8][4] = 0.58f; g[8][12] = 0.64f;
-                break;
-
-            case DSTYLE_NEOSOUL_POCKET:
-                // Deep drunken Erykah/Glasper pocket groove!
-                g[0][0] = 0.90f; g[0][7] = 0.52f; g[0][10] = 0.82f;
-                g[1][4] = 0.84f; g[1][12] = 0.86f; g[1][15] = 0.26f;
-                g[2][4] = 0.46f; g[2][12] = 0.50f;
-                for (int s = 0; s < 16; s += 2) g[3][static_cast<size_t>(s)] = (s % 4 == 0) ? 0.66f : 0.38f;
-                g[4][14] = 0.44f; g[8][4] = 0.36f; g[8][12] = 0.40f;
-                break;
-
-            case DSTYLE_UKG_2STEP:
-                // Authentic London UK Garage 2-Step skippy syncopation!
-                g[0][0] = 0.94f; g[0][10] = 0.86f;
-                g[1][4] = 0.90f; g[1][12] = 0.92f;
-                g[2][7] = 0.52f; g[2][15] = 0.56f; // classic 2-step skip ghost rim!
-                g[3][2] = 0.74f; g[3][3] = 0.42f; g[3][6] = 0.66f; g[3][10] = 0.72f; g[3][11] = 0.44f; g[3][14] = 0.68f;
-                g[4][2] = 0.48f; g[4][14] = 0.52f;
-                g[5][0] = 0.34f; g[5][6] = 0.38f; g[5][14] = 0.40f;
-                break;
-
-            case DSTYLE_LIQUID_DNB:
-                // Authentic 172 BPM Hospital Liquid DnB rolling breakbeat!
-                g[0][0] = 0.96f; g[0][10] = 0.92f;
-                g[1][4] = 0.94f; g[1][12] = 0.94f;
-                g[1][7] = 0.34f; g[1][9] = 0.30f; g[1][15] = 0.36f; // classic rolling ghost snare!
-                for (int s = 0; s < 16; s += 2) {
-                    g[3][static_cast<size_t>(s)] = (s % 4 == 2) ? 0.72f : 0.54f;
-                    g[7][static_cast<size_t>(s)] = (s % 4 == 0) ? 0.46f : 0.30f; // liquid ride!
-                }
-                g[5][3] = 0.32f; g[5][7] = 0.34f; g[5][11] = 0.32f; g[5][15] = 0.36f;
-                break;
-
-            case DSTYLE_SYNTHWAVE_80S:
-                // Iconic 80s LinnDrum / Nu-Disco punchy 4/4 + big gated snare + disco open hats!
-                for (int s : {0, 4, 8, 12}) g[0][static_cast<size_t>(s)] = 0.95f;
-                g[1][4] = 0.94f; g[1][12] = 0.95f;
-                g[8][4] = 0.66f; g[8][12] = 0.68f; // layered 80s clap + gated snare!
-                for (int s = 0; s < 16; s += 2) g[3][static_cast<size_t>(s)] = (s % 4 == 0) ? 0.60f : 0.44f;
-                for (int s : {2, 6, 10, 14}) g[4][static_cast<size_t>(s)] = 0.56f;
-                g[9][14] = 0.42f; // 80s cowbell/perc accent!
-                break;
-
-            case DSTYLE_MELODIC_TRAP:
-                // Authentic Modern Melodic Trap (half-time snare on 8, rapid hi-hat rolls on 12-15!)
-                g[0][0] = 0.96f; g[0][6] = 0.72f; g[0][10] = 0.90f;
-                g[1][8] = 0.95f; // half-time trap snare on beat 3!
-                g[8][8] = 0.78f; // crisp layered trap clap!
-                // 8th-note hats + rapid 16th trap rolls!
-                for (int s = 0; s < 16; s += 2) g[3][static_cast<size_t>(s)] = (s % 4 == 0) ? 0.78f : 0.58f;
-                g[3][5] = 0.48f; g[3][13] = 0.56f; g[3][14] = 0.68f; g[3][15] = 0.50f; // trap hi-hat roll!
-                g[4][2] = 0.52f;
-                g[2][11] = 0.48f;
-                break;
-
             case DSTYLE_BOSSA:
                 g[0][0] = 0.86f; g[0][6] = 0.54f; g[0][8] = 0.78f; g[0][14] = 0.50f;
                 g[2][0] = 0.66f; g[2][3] = 0.68f; g[2][6] = 0.62f; g[2][10] = 0.66f; g[2][12] = 0.60f;
@@ -765,23 +685,23 @@ private:
                 break;
         }
 
-        if (foley > 0.14f && cfg.drumStyle != DSTYLE_FOLEY && cfg.drumStyle != DSTYLE_MELODIC_TRAP && cfg.drumStyle != DSTYLE_SYNTHWAVE_80S) {
-            if (randFloat(0.f, 1.f) < foley * 0.8f) {
+        if (foley > 0.08f && cfg.drumStyle != DSTYLE_FOLEY) {
+            if (randFloat(0.f, 1.f) < foley) {
                 int st = (randFloat(0.f, 1.f) < 0.5f) ? 4 : 12;
-                g[8][static_cast<size_t>(st)] = std::max(g[8][static_cast<size_t>(st)], 0.42f * foley);
+                g[8][static_cast<size_t>(st)] = std::max(g[8][static_cast<size_t>(st)], 0.44f * foley);
             }
-            if (randFloat(0.f, 1.f) < foley * 0.8f) {
+            if (randFloat(0.f, 1.f) < foley * 0.9f) {
                 const int ws[3] = { 3, 9, 14 };
                 int st = ws[randInt(0, 2)];
-                g[9][static_cast<size_t>(st)] = std::max(g[9][static_cast<size_t>(st)], 0.48f * foley);
+                g[9][static_cast<size_t>(st)] = std::max(g[9][static_cast<size_t>(st)], 0.50f * foley);
+            }
+            if (randFloat(0.f, 1.f) < foley * 0.8f) {
+                const int ps[4] = { 2, 6, 11, 15 };
+                g[10][static_cast<size_t>(ps[randInt(0, 3)])] = 0.46f * foley;
             }
             if (randFloat(0.f, 1.f) < foley * 0.7f) {
-                const int ps[4] = { 2, 6, 11, 15 };
-                g[10][static_cast<size_t>(ps[randInt(0, 3)])] = 0.44f * foley;
-            }
-            if (randFloat(0.f, 1.f) < foley * 0.6f) {
                 const int cs[3] = { 7, 13, 15 };
-                g[11][static_cast<size_t>(cs[randInt(0, 2)])] = 0.40f * foley;
+                g[11][static_cast<size_t>(cs[randInt(0, 2)])] = 0.42f * foley;
             }
         }
         return g;

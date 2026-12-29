@@ -20,7 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout TapeChordAudioProcessor::cre
     params.push_back(std::make_unique<juce::AudioParameterChoice>("scale", "Scale", makeChoices(kScaleNames), SCALE_BOSSA_MAJ));
     params.push_back(std::make_unique<juce::AudioParameterChoice>("bars", "Bars", juce::StringArray{ "4 Bars", "8 Bars", "16 Bars" }, 1));
 
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("bpm", "Internal BPM", juce::NormalisableRange<float>(56.f, 180.f, 1.f), 84.f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("bpm", "Internal BPM", juce::NormalisableRange<float>(56.f, 126.f, 1.f), 84.f));
     params.push_back(std::make_unique<juce::AudioParameterBool>("freePlay", "Audition Play", false));
     params.push_back(std::make_unique<juce::AudioParameterBool>("midiOut", "Live MIDI Out", true));
 
@@ -385,19 +385,19 @@ void TapeChordAudioProcessor::scheduleStepEvents(
         activeMidiOutNotes_.push_back({ ch, m, durSec * sampleRate_ });
     };
 
-    // 1. Keys
+    // 1. Keys (with real micro-strum chord rolling!)
     for (const auto& ev : pat.keysEvents) {
         if (ev.bar == bar && ev.step == step16) {
             float d = ev.durSteps * dur16Sec;
-            synth_.triggerKeys(ev.midi, ev.velocity, d, sp.keysPreset);
+            synth_.triggerKeys(ev.midi, ev.velocity, d, sp.keysPreset, std::max(0.0f, ev.offsetMs));
             if (!sp.muteKeys) emitNoteOut(1, ev.midi, ev.velocity, d);
         }
     }
-    // 2. Guitar
+    // 2. Guitar (with real string strumming!)
     for (const auto& ev : pat.guitarEvents) {
         if (ev.bar == bar && ev.step == step16) {
             float d = ev.durSteps * dur16Sec;
-            synth_.triggerGuitar(ev.midi, ev.velocity, d, sp.guitarPreset);
+            synth_.triggerGuitar(ev.midi, ev.velocity, d, sp.guitarPreset, std::max(0.0f, ev.offsetMs));
             if (!sp.muteGuitar) emitNoteOut(2, ev.midi, ev.velocity, d);
         }
     }
@@ -405,19 +405,20 @@ void TapeChordAudioProcessor::scheduleStepEvents(
     for (const auto& ev : pat.bassEvents) {
         if (ev.bar == bar && ev.step == step16) {
             float d = ev.durSteps * dur16Sec;
-            synth_.triggerBass(ev.midi, ev.velocity, d, sp.bassPreset);
+            synth_.triggerBass(ev.midi, ev.velocity, d, sp.bassPreset, std::max(0.0f, ev.offsetMs));
             if (!sp.muteBass) emitNoteOut(3, ev.midi, ev.velocity, d);
         }
     }
-    // 4. Drums & Foley
+    // 4. Drums & Foley (with authentic J Dilla laid-back snare/rim pocket!)
     bool isTurn = ((bar + 1) % 4 == 0);
     for (int lane = 0; lane < tapechord::kNumDrumLanes; ++lane) {
-        float v = pat.drumGrid[lane][step16];
+        float v = pat.drumGrid[static_cast<size_t>(lane)][static_cast<size_t>(step16)];
         if (isTurn && lane == 1 && step16 == 15 && v <= 0.01f && cfg.drumStyle != tapechord::DSTYLE_HALFTIME) v = 0.34f;
         if (isTurn && lane == 6 && step16 == 14 && v <= 0.01f && (cfg.drumStyle == tapechord::DSTYLE_BOSSA || cfg.drumStyle == tapechord::DSTYLE_MEDIEVAL)) v = 0.56f;
         if (v > 0.01f) {
-            synth_.triggerDrum(lane, v, sp.drumStyle, sp.fxDuck);
-            if (!sp.muteDrums) emitNoteOut(10, tapechord::kDrumLanes[lane].gmMidiNote, v, dur16Sec * 0.7f);
+            float pocketMs = (lane == 1 || lane == 2) ? std::max(0.0f, cfg.snareLateMs) : 0.0f;
+            synth_.triggerDrum(lane, v, sp.drumStyle, sp.fxDuck, pocketMs);
+            if (!sp.muteDrums) emitNoteOut(10, tapechord::kDrumLanes[static_cast<size_t>(lane)].gmMidiNote, v, dur16Sec * 0.7f);
         }
     }
 }
@@ -485,9 +486,10 @@ void TapeChordAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juc
         if (al.isLocked() && !pendingAuditions_.empty()) {
             for (const auto& a : pendingAuditions_) {
                 if (a.isChord && a.index >= 0 && a.index < static_cast<int>(pat->chords.size())) {
-                    const auto& ch = pat->chords[a.index];
-                    for (int m : ch.notes) synth_.triggerKeys(m, 0.72f, 1.2f, sp.keysPreset);
-                    synth_.triggerBass(ch.bassNote, 0.78f, 1.0f, sp.bassPreset);
+                    const auto& ch = pat->chords[static_cast<size_t>(a.index)];
+                    for (size_t ni = 0; ni < ch.notes.size(); ++ni)
+                        synth_.triggerKeys(ch.notes[ni], (ni + 1 == ch.notes.size() ? 0.80f : 0.68f), 1.4f, sp.keysPreset, static_cast<float>(ni) * 14.0f);
+                    synth_.triggerBass(ch.bassNote, 0.78f, 1.2f, sp.bassPreset, 0.0f);
                 } else if (!a.isChord) {
                     synth_.triggerDrum(a.index, 0.84f, sp.drumStyle, sp.fxDuck);
                 }

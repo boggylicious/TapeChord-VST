@@ -297,96 +297,62 @@ private:
     bool playing_ = false;
 };
 
-// 2-Zone Expansion Pack & Signature Kit Switcher (7 Genre Packs x 5 Signature Kits = 35 Kits!)
+// Scrollable Quick Kit Pills Strip
 class QuickKitBar : public juce::Component {
 public:
     explicit QuickKitBar(TapeChordAudioProcessor& p) : processor_(p) {
-        static const std::array<const char*, tapechord::kNumExpansionPacks> kPackShort = {
-            "Lo-Fi", "House", "Neo-Soul", "UKG/DnB", "80s/Funk", "Cinematic", "Trap"
+        static const std::array<const char*, tapechord::kNumKits> kShortNames = {
+            "Bossa", "Kyoto Koto", "City Pop", "Lo-Fi House", "Dub Chill",
+            "Medieval", "Lo-Fi R&B", "Indie Pop", "Sad Guitar", "Chillwave",
+            "Deep Sleep", "Tokyo Cafe", "Midnight NYC", "3AM Study", "Neo-Soul",
+            "Foley Room", "90s VHS", "Ambient", "SP-404"
         };
-        for (int pk = 0; pk < tapechord::kNumExpansionPacks; ++pk) {
-            auto btn = std::make_unique<juce::TextButton>(kPackShort[static_cast<size_t>(pk)]);
-            btn->getProperties().set("pill", true);
-            btn->getProperties().set("boldBtn", true);
-            btn->setClickingTogglesState(false);
-            btn->onClick = [this, pk] {
-                int firstKit = pk * 5;
-                processor_.applyBeatKit(firstKit, true);
-                setActiveKit(firstKit);
-            };
-            addAndMakeVisible(*btn);
-            packBtns_.push_back(std::move(btn));
-        }
-
-        for (int slot = 0; slot < 5; ++slot) {
-            auto btn = std::make_unique<juce::TextButton>("");
+        for (int i = 0; i < tapechord::kNumKits; ++i) {
+            auto btn = std::make_unique<juce::TextButton>(kShortNames[static_cast<size_t>(i)]);
             btn->getProperties().set("pill", true);
             btn->setClickingTogglesState(false);
-            btn->onClick = [this, slot] {
-                int kitIdx = activePack_ * 5 + slot;
-                if (kitIdx >= 0 && kitIdx < tapechord::kNumKits) {
-                    processor_.applyBeatKit(kitIdx, true);
-                    setActiveKit(kitIdx);
-                }
+            btn->onClick = [this, i] {
+                processor_.applyBeatKit(i, true);
+                setActiveKit(i);
             };
-            addAndMakeVisible(*btn);
-            kitBtns_.push_back(std::move(btn));
+            container_.addAndMakeVisible(*btn);
+            buttons_.push_back(std::move(btn));
         }
+        viewport_.setViewedComponent(&container_, false);
+        viewport_.setScrollBarsShown(false, true);
+        addAndMakeVisible(viewport_);
         setActiveKit(0);
     }
 
     void setActiveKit(int idx) {
-        int clamped = std::clamp(idx, 0, tapechord::kNumKits - 1);
-        int pk = tapechord::kBeatKits[static_cast<size_t>(clamped)].pack;
-        if (clamped == activeIdx_ && pk == activePack_) return;
-        activeIdx_ = clamped;
-        activePack_ = pk;
-
-        for (int i = 0; i < tapechord::kNumExpansionPacks; ++i) {
-            bool on = (i == activePack_);
-            packBtns_[static_cast<size_t>(i)]->setColour(juce::TextButton::buttonColourId, on ? ui::kText : ui::kSecondary);
-            packBtns_[static_cast<size_t>(i)]->setColour(juce::TextButton::textColourOffId, on ? juce::Colours::white : ui::kText);
-            packBtns_[static_cast<size_t>(i)]->repaint();
+        if (idx == activeIdx_) return;
+        activeIdx_ = idx;
+        for (int i = 0; i < static_cast<int>(buttons_.size()); ++i) {
+            bool on = (i == activeIdx_);
+            buttons_[static_cast<size_t>(i)]->setColour(juce::TextButton::buttonColourId, on ? ui::kPrimary : ui::kCard);
+            buttons_[static_cast<size_t>(i)]->setColour(juce::TextButton::textColourOffId, on ? juce::Colours::white : ui::kText);
+            buttons_[static_cast<size_t>(i)]->repaint();
         }
-        for (int slot = 0; slot < 5; ++slot) {
-            int kIdx = activePack_ * 5 + slot;
-            bool on = (kIdx == activeIdx_);
-            kitBtns_[static_cast<size_t>(slot)]->setButtonText(tapechord::kBeatKits[static_cast<size_t>(kIdx)].shortName);
-            kitBtns_[static_cast<size_t>(slot)]->setColour(juce::TextButton::buttonColourId, on ? ui::kPrimary : ui::kCard);
-            kitBtns_[static_cast<size_t>(slot)]->setColour(juce::TextButton::textColourOffId, on ? juce::Colours::white : ui::kText);
-            kitBtns_[static_cast<size_t>(slot)]->repaint();
-        }
-    }
-
-    void paint(juce::Graphics& g) override {
-        g.setColour(ui::kBorderDark);
-        g.drawVerticalLine(divX_, 3.0f, static_cast<float>(getHeight() - 3));
     }
 
     void resized() override {
-        const int h = 26;
+        viewport_.setBounds(getLocalBounds());
         int x = 0;
-        for (size_t i = 0; i < packBtns_.size(); ++i) {
-            int w = (i == 5) ? 84 : ((i == 2 || i == 3 || i == 4) ? 80 : 66);
-            packBtns_[i]->setBounds(x, 2, w, h);
-            x += w + 5;
+        const int h = 25;
+        for (auto& b : buttons_) {
+            int w = std::max(74, static_cast<int>(b->getButtonText().length()) * 8 + 22);
+            b->setBounds(x, 1, w, h);
+            x += w + 6;
         }
-        divX_ = x + 4;
-        x += 12;
-        int rem = std::max(300, getWidth() - x);
-        int kw = (rem - 20) / 5;
-        for (size_t s = 0; s < kitBtns_.size(); ++s) {
-            kitBtns_[s]->setBounds(x + static_cast<int>(s) * (kw + 5), 2, kw, h);
-        }
+        container_.setBounds(0, 0, x, h + 2);
     }
 
 private:
     TapeChordAudioProcessor& processor_;
-    std::vector<std::unique_ptr<juce::TextButton>> packBtns_;
-    std::vector<std::unique_ptr<juce::TextButton>> kitBtns_;
-    int activePack_ = -1;
+    juce::Viewport viewport_;
+    juce::Component container_;
+    std::vector<std::unique_ptr<juce::TextButton>> buttons_;
     int activeIdx_ = -1;
-    int divX_ = 550;
 };
 
 // High-Contrast Chord Progression Cards (4 cols x N rows, scrollable for 16 bars)

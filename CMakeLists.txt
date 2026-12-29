@@ -5,7 +5,7 @@ if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build Universal Binary (Apple Silicon + Intel)")
 endif()
 
-project(TapeChord VERSION 4.0.0 LANGUAGES C CXX)
+project(TapeChord VERSION 5.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -88,6 +88,7 @@ target_compile_definitions(TapeChord
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_USE_OGGVORBIS=1
+        JUCE_USE_FLAC=1
 )
 
 target_link_libraries(TapeChord
@@ -147,6 +148,7 @@ target_compile_definitions(TapeChordFX
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_USE_OGGVORBIS=1
+        JUCE_USE_FLAC=1
 )
 
 target_link_libraries(TapeChordFX

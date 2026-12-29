@@ -343,26 +343,26 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     g.setFont(juce::FontOptions(20.5f, juce::Font::bold));
     g.drawText("TAPECHORD", 120, 15, 146, 25, juce::Justification::centredLeft);
 
-    // Subtle Studio v4 Pill
+    // Subtle Ultra Studio Pill
     g.setColour(ui::kPrimaryTint);
-    g.fillRoundedRectangle(268.0f, 17.0f, 82.0f, 22.0f, 11.0f);
+    g.fillRoundedRectangle(268.0f, 17.0f, 96.0f, 22.0f, 11.0f);
     g.setColour(ui::kPrimary);
     g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
-    g.drawText("Studio v4", 268, 17, 82, 22, juce::Justification::centred);
+    g.drawText("Ultra Studio", 268, 17, 96, 22, juce::Justification::centred);
 
     // Pill: BAR X / Y
     g.setColour(ui::kSubCard);
-    g.fillRoundedRectangle(358.0f, 17.0f, 94.0f, 22.0f, 6.0f);
+    g.fillRoundedRectangle(372.0f, 17.0f, 94.0f, 22.0f, 6.0f);
     g.setColour(ui::kBorderDark);
-    g.drawRoundedRectangle(358.0f, 17.0f, 94.0f, 22.0f, 6.0f, 1.0f);
+    g.drawRoundedRectangle(372.0f, 17.0f, 94.0f, 22.0f, 6.0f, 1.0f);
     g.setColour(ui::kText);
     g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
-    g.drawText(barBadgeText_, 358, 17, 94, 22, juce::Justification::centred);
+    g.drawText(barBadgeText_, 372, 17, 94, 22, juce::Justification::centred);
 
     g.setColour(ui::kMuted);
     g.setFont(juce::FontOptions(12.4f));
-    g.drawText("7 Expansion Packs  |  35 Beat Kits  |  8 Studio Drum Kits  |  MIDI + 24-bit FX WAV Drag & Drop",
-               120, 42, 650, 18, juce::Justification::centredLeft);
+    g.drawText("19 Lo-Fi & Bossa Kits  |  4/8/16 Bars  |  Lossless 48kHz Multi-Velocity Engine  |  MIDI + 24-bit FX WAV",
+               120, 42, 700, 18, juce::Justification::centredLeft);
 
     // Divider line 1
     g.setColour(ui::kBorder);
@@ -371,7 +371,7 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     // Row 2 Labels
     g.setColour(ui::kMuted);
     g.setFont(juce::FontOptions(12.4f, juce::Font::bold));
-    g.drawText("Beat Kit (35 Kits / 7 Packs)", 24, 69, 250, 16, juce::Justification::centredLeft);
+    g.drawText("Beat Kit (19 Kits)", 24, 69, 250, 16, juce::Justification::centredLeft);
     g.drawText("Key", 374, 69, 76, 16, juce::Justification::centredLeft);
     g.drawText("Scale / Style", 468, 69, 200, 16, juce::Justification::centredLeft);
     g.drawText("Phrase Length", 702, 69, 146, 16, juce::Justification::centredLeft);
@@ -401,7 +401,7 @@ void TapeChordAudioProcessorEditor::paintCanvas(juce::Graphics& g) {
     // 2. FIVE LAYER MIXER CARDS
     const int mw = 244;
     const int mgap = 9;
-    const std::array<const char*, 5> layerTitles = { "Keys (18)", "Guitar (8)", "Bass (10)", "Drums (16)", "Atmos (9)" };
+    const std::array<const char*, 5> layerTitles = { "Keys (14)", "Guitar (7)", "Bass (6)", "Drums (10)", "Atmos (9)" };
     for (int i = 0; i < 5; ++i) {
         int x = 12 + i * (mw + mgap);
         drawCard(g, { x, 206, mw, 92 });
