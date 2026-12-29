@@ -1,0 +1,184 @@
+=== TAPECHORD v5.0 ULTRA STUDIO — LOSSLESS 48kHz FLAC SAMPLE LIBRARY CREDITS ===
+
+TapeChord v5.0 — ULTRA STUDIO Lossless 48kHz FLAC Keys Library
+Attributions & Licenses
+================================================================
+
+All Keys banks are mastered to Lossless 48,000 Hz Stereo 16-bit FLAC with
+preserved natural velocity dynamics, clean hammer/onset timing, full natural
+sustain tails, and verified A4=440Hz concert pitch.
+
+1. rhodes/ — 1977 Fender Rhodes Mark I Stage 73 (5 velocity layers, unlooped stereo)
+   Source:  https://github.com/sfzinstruments/jlearman.jRhodes3d
+   Author:  Jeff Learman
+   License: CC BY 4.0 (samples) / CC0 1.0 (for musical use & everything else)
+
+2. felt_piano/ — Osiris Una Corda Felt Piano (2 velocity layers, 3-mic stereo mix)
+   Source:  https://github.com/sfzinstruments/Osiris_Piano
+   Authors: Versilian Studios & Karoryfer Samples
+   License: CC0 1.0 Universal (Public Domain)
+
+3. grand_piano/ — Salamander Grand Piano V3 (Yamaha C5, 5 velocity layers v2/v5/v8/v11/v14)
+   Source:  https://github.com/sfzinstruments/SalamanderGrandPiano
+   Authors: Alexander Holm (recording), Markus Fiedler (retuning), kinwie (SFZ v2)
+   License: CC BY 3.0 Unported (Attribution 3.0)
+
+4. wurli/ — Wurlitzer EP200 Electric Piano (4 velocity layers)
+   Source:  https://github.com/sfzinstruments/GregSullivan.E-Pianos
+   Authors: Greg Sullivan (http://www.sullivang.net/) & kinwie
+   License: CC BY 3.0 Unported (Attribution 3.0)
+
+5. pianet/ — Hohner Pianet T Electric Piano (2 velocity layers)
+   Source:  https://github.com/sfzinstruments/GregSullivan.E-Pianos
+   Authors: Greg Sullivan & kinwie
+   License: CC BY 3.0 Unported (Attribution 3.0)
+
+6. cp80/ — Yamaha CP80 Electric Grand Piano (4 velocity layers)
+   Source:  https://github.com/sfzinstruments/GregSullivan.E-Pianos
+   Authors: Greg Sullivan & kinwie
+   License: CC BY 3.0 Unported (Attribution 3.0)
+
+7. mello_tape/ — Warm Bowed Tape Strings (3 velocity layers x 2 bow round-robins)
+   Source:  https://github.com/sfzinstruments/karoryfer-bigcat.cello
+   Authors: Karoryfer Samples & Bigcat Instruments (performed by Kamila Borowiak)
+   License: CC0 1.0 Universal (Public Domain)
+
+8. organ/ — 1983 Unitra B-11 Vintage Transistor / Reed / Flute Organ (3 velocity layers)
+   Source:  https://github.com/sfzinstruments/karoryfer.caveman-cosmonaut
+   Author:  Karoryfer Samples
+   License: CC0 1.0 Universal (Public Domain)
+
+9. marimba/ — Acoustic Concert Wooden Marimba (3 velocity layers, chromatic MIDI 48-84)
+   Source:  https://github.com/sfzinstruments/Terkelsen.Marimba
+   Authors: Lars Terkelsen (recording), S. Christian Collins (SFZ conversion)
+   License: Open-licensed community SFZ distribution (sfzinstruments/Terkelsen.Marimba)
+
+10. kalimba/ — Kenyan Acoustic Kalimba (2 expressive velocity layers, concert-tuned)
+    Source:  Versilian Community Sample Library (VCSL)
+    Author:  Versilian Studios
+    License: CC0 1.0 Universal (Public Domain)
+
+11. harp/ — Acoustic Picked Lapharp (10 strings x 2 expressive velocity layers, concert-tuned)
+    Source:  https://github.com/sfzinstruments/PickedLapharp
+    Authors: Ken Theriot (recording), S. Christian Collins (SFZ conversion)
+    License: Open-licensed community SFZ distribution (sfzinstruments/PickedLapharp)
+
+TapeChord v5.0 — ULTRA STUDIO Lossless 48kHz FLAC Guitars & Bass Library
+Attributions & Licenses
+========================================================================
+
+All 6 Guitar & Bass banks are mastered at Lossless 48 kHz / 16-bit Stereo FLAC
+with preserved natural velocity dynamics (loudest layers peaking at -2.5 to -1.5 dBFS,
+soft layers naturally dynamic at -19 to -9 dBFS), tight <= 2.5 ms onset pre-roll,
+full natural decay tails (5.0–6.0 s with 120 ms cosine fade-out), and verified
+A4 = 440 Hz concert pitch.
+
+Every single source library is 100% Public Domain (CC0 1.0 Universal),
+royalty-free for all commercial and non-commercial use.
+
+GUITARS (/tmp/UltraStudioLibrary/Guitars/)
+------------------------------------------
+1. jazz_archtop/
+   - Instrument: Hollow-body Archtop Jazz Electric Guitar (magnetic pickup)
+   - Source: Karoryfer Samples — Shinyguitar (played & mapped by D. Smolken)
+   - URL: https://github.com/sfzinstruments/karoryfer.shinyguitar
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 40–84 (E2–C6, minor 3rds), 4 velocity layers (v0..v3) × 4 RR (r0..r3), 6.0 s tails
+
+2. nylon_bossa/
+   - Instrument: Classical Nylon-String Acoustic Guitar (fingerstyle + picked)
+   - Source: Meta Creative Audio — Meta Open Sound: Meta Nylon Guitar (v1.0.1, 48 kHz / 24-bit stereo WAV)
+   - URL: https://github.com/facebookincubator/Meta-open-sound
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 40–83 (E2–B5, full chromatic), 3 dynamic/timbral layers (v0=Fingerstyle, v1=Light Pick, v2=Firm Pick) × 1–2 multi-string RR (r0..r1), 6.0 s tails
+
+3. clean_lofi/
+   - Instrument: Vintage Black Hofner Club Hollow-Body Electric Guitar
+   - Source: Karoryfer Samples — Black And Green Guitars (recorded by Brian Wood)
+   - URL: https://github.com/sfzinstruments/karoryfer.black-and-green-guitars
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 40–84 (E2–C6, full chromatic), 3 velocity layers (v0..v2) × 2 RR (r0..r1), up to 5.5 s tails
+
+BASS (/tmp/UltraStudioLibrary/Bass/)
+------------------------------------
+4. upright/
+   - Instrument: 1958 Otto Rubner Acoustic Double Bass (Pizzicato)
+   - Source: Karoryfer Samples — MeatBass (played & mapped by D. Smolken, recorded by Ludwik Zamenhof)
+   - URL: https://github.com/sfzinstruments/karoryfer.meatbass
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 24–60 (C1–C4, minor 3rds), 4 velocity layers (v0..v3) × 4 RR (r0..r3), 5.0 s tails
+
+5. pbass_warm/
+   - Instrument: DarkBlack Warm Fingerstyle Vintage Electric Bass
+   - Source: Karoryfer Samples — Black And Blue Basses (KVRDC '23)
+   - URL: https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 28–60 (E1–C4, full chromatic), 4 velocity layers (v0..v3) × 4 RR (r0..r3), 5.0 s tails
+
+6. vintage_elec/
+   - Instrument: Vintage Electric Bass (Vintage, Finger & Pick layers)
+   - Source: Meta Creative Audio — Meta Open Sound: Meta Electric Bass (v1.0.0, 48 kHz / 24-bit stereo WAV)
+   - URL: https://github.com/facebookincubator/Meta-open-sound
+   - License: CC0 1.0 Universal (Public Domain)
+   - Coverage: MIDI 28–55 (E1–G3, full chromatic), 3 timbral/dynamic layers (v0=Vintage, v1=Finger, v2=Pick) × 1–2 multi-string RR (r0..r1), 5.0 s tails
+   - Note: Project16 Rickenbacker 4001 was excluded because its modified CC BY-NC-SA 3.0 license explicitly forbids inclusion in sample libraries.
+
+TapeChord v5.0 — ULTRA STUDIO Lossless 48kHz FLAC Drum Kits
+Sample Sources, Attributions & Licenses
+====================================================================
+
+All 4 drum kits (`bossa`, `lofi`, `panda`, `studio`) contain 192 lossless
+48 kHz / 16-bit stereo FLAC samples each (12 GM lanes × 4 velocity layers ×
+4 round-robins = 768 total samples), curated, multi-mic blended, transiently
+aligned (0–2 ms), and analog-processed from the following open-source studio
+SFZ drum libraries:
+
+1. SMDrums (Vintage Ludwig Studio Drum Kit)
+   - Repository: https://github.com/sfzinstruments/SMDrums
+   - Authors: Tod, Suleiman, and the SMDrums community (Vintage 1965/1967 Ludwig drums & cymbals)
+   - License: Free / Open SFZ community drum library (attribution appreciated)
+   - Used in: `lofi/`, `panda/`, `studio/`
+
+2. Swirly Drums (Acoustic Jazz Brushes Drum Kit)
+   - Repository: https://github.com/sfzinstruments/karoryfer.swirly-drums
+   - Author: Karoryfer Samples
+   - License: Creative Commons CC0 1.0 Universal (Public Domain)
+   - Used in: `bossa/`, `lofi/`, `panda/`, `studio/`
+
+3. Virtuosity Drums (Contemporary Jazz Kit & Studio Percussion)
+   - Repository: https://github.com/sfzinstruments/virtuosity_drums
+   - Authors: Versilian Studios & Karoryfer Samples (performed by Austin McMahon at Virtuosity Musical Instruments, Boston, MA)
+   - License: Creative Commons CC0 1.0 Universal (Public Domain)
+   - Used in: `bossa/`, `lofi/`, `panda/`, `studio/`
+
+4. SamsSonor (Sonor Force 3001 Drum Kit)
+   - Repository: https://github.com/sfzinstruments/SamsSonor
+   - Authors: Sam Greene (original recordings), mapped to SFZ by kinwie
+   - License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+   - Used in: `lofi/` (subtle attack punch layers on kick & snare)
+
+5. Dim Cabasa
+   - Repository: https://github.com/sfzinstruments/kinwie.dim-cabasa
+   - Authors: kinwie (performed by Dimas Syah, recorded SM57 -> Neve 1073 -> ProTools 11, 24-bit / 48 kHz)
+   - License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   - Used in: `bossa/`, `lofi/`, `panda/`, `studio/`
+
+6. Body Percussion
+   - Repository: https://github.com/sfzinstruments/body_percussion
+   - Author: Karoryfer Samples / Open Source Body Percussion
+   - License: Creative Commons CC0 1.0 Universal (Public Domain)
+   - Used in: `bossa/`, `lofi/`, `panda/`, `studio/`
+
+Lane Mapping (`kDrumLanes` in Source/Theory/MusicData.h):
+  l00 = Kick (GM 36)
+  l01 = Snare (GM 38)
+  l02 = Rimshot / Side-Stick / Cross-Stick (GM 37)
+  l03 = Closed Hi-Hat (GM 42)
+  l04 = Open Hi-Hat (GM 46)
+  l05 = Shaker / Cabasa (GM 70)
+  l06 = Bongo / Warm Low Tom / Conga (GM 63)
+  l07 = Brush Swirl / Jazz Ride / Soft Brushed Hit (GM 82)
+  l08 = Finger Snap / Soft Organic Clap (GM 39)
+  l09 = Woodblock / Rim-Click / Organic Wood Perc (GM 56)
+  l10 = Cabasa / Paper / Cozy Organic Foley (GM 69)
+  l11 = Soft Crash / Tape-Click / Bell Accent (GM 49)
